@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Dulidan Web · time/index.html – Zeitreise am Handy (Ebene über dem Tab, nur in der App erreichbar) -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Zeitreise</title>
+<link rel="stylesheet" href="time.css">
+</head>
+<body>
+<div class="tt" id="tt" data-kind="now">
+  <header class="head mono">
+    <b>⏪ ZEITREISE</b><span class="host" id="host"></span>
+    <span class="sp"></span>
+    <button class="x" id="close" aria-label="Zurück ins Jetzt">✕</button>
+  </header>
+  <div class="count mono" id="count">lädt …</div>
+  <section class="stage" id="stage">
+    <img class="img" id="img" alt="" draggable="false">
+    <div class="scan"></div>
+    <div class="stamp mono" id="stamp"></div>
+    <div class="card" id="card" hidden></div>
+  </section>
+  <section class="panel" id="panel"></section>
+  <footer class="bar">
+    <div class="track" id="track">
+      <div class="rail"></div><div class="fill" id="fill"></div><div class="dots" id="dots"></div>
+      <div class="knob" id="knob"><div class="label" id="label"><b></b><small></small></div></div>
+    </div>
+  </footer>
+  <div class="flash"></div>
+</div>
+<script src="time.js"></script>
+</body>
+</html>

@@ -60,6 +60,11 @@ class Tab(val id: Int) {
     val blocked = AtomicInteger(0)
     var thumb: Bitmap? = null
     var desktop = false
+    /* Zeitreise: Lesestelle der aktuellen Seite (CSS-Pixel) und laufende Aufnahme */
+    var readUrl: String? = null
+    var readY = 0
+    var readH = 0
+    var recSeq = 0
 }
 
 class MainActivity : Activity() {
@@ -93,6 +98,7 @@ class MainActivity : Activity() {
     private var fullCb: WebChromeClient.CustomViewCallback? = null
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private var suggestSeq = 0
+    private var timeLayer: WebView? = null
 
     /* ===================== Aufbau ===================== */
     @SuppressLint("SetJavaScriptEnabled")
@@ -107,6 +113,12 @@ class MainActivity : Activity() {
         Account.init(this, store)
         Account.onSettings = { Dw.apply(store.accent, store.customColor); Dw.anim = store.anim; bar.pill.resetShader(); bar.invalidate(); homeThumbCache = null; pushHome(); SearchWidget.refresh(this); toast("☁ Einstellungen vom Konto übernommen") }
         Account.onOpen = { newTab(it) }
+        /* Zeitreise: Stände speichern, Aktionen aus der Zeitreise-Ebene */
+        TimeTravel.init(this)
+        TimeTravel.onClose = { closeTime() }
+        TimeTravel.onHaptic = { Haptic.play("shock") }
+        TimeTravel.onOpen = { u -> closeTime(); active?.web?.let { it.loadUrl(u); toast("⏪ Internet Archive") } }
+        TimeTravel.onScroll = { y -> closeTime(); active?.web?.let { it.evaluateJavascript("scrollTo({top:$y,behavior:'smooth'})", null); toast("↧ Zurück an deine Lesestelle") } }
 
         root = FrameLayout(this).apply { setBackgroundColor(Dw.BG) }
         pages = FrameLayout(this)
@@ -321,6 +333,10 @@ class MainActivity : Activity() {
         w.webViewClient = PageClient(t)
         w.webChromeClient = ChromeClient(t)
         w.setDownloadListener { url, ua, cd, mime, _ -> download(url, ua, cd, mime) }
+        /* Lesestelle für die Zeitreise mitschreiben (in CSS-Pixeln, wie scrollTo sie braucht) */
+        w.setOnScrollChangeListener { _, _, y, _, _ ->
+            if (t.url.startsWith("http")) { @Suppress("DEPRECATION") val sc = w.scale.coerceAtLeast(0.1f); t.readY = (y / sc).toInt(); t.readH = w.contentHeight; t.readUrl = t.url }
+        }
         w.visibility = View.GONE
         pages.addView(w, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         t.web = w
@@ -346,12 +362,15 @@ class MainActivity : Activity() {
             return true
         }
         override fun onPageStarted(v: WebView, url: String, favicon: Bitmap?) {
+            /* Alte Seite wird verlassen: Lesestelle an ihren letzten Stand */
+            t.readUrl?.let { TimeTravel.leave(it, t.readY, t.readH) }; t.readUrl = null
             t.url = url; t.blocked.set(0); t.progress = 5
             if (t == active) updateBar()
         }
         override fun onPageFinished(v: WebView, url: String) {
             t.url = url; t.title = v.title ?: t.title; t.progress = 100
             store.addHistory(url, t.title)
+            scheduleRecord(t, url)
             if (t == active) updateBar()
             morphReady(t)
             saveSession()
@@ -652,6 +671,7 @@ class MainActivity : Activity() {
             "traffic" -> go(SearchProxy.MAPS + "?layer=verkehr")
             "translate" -> go(SearchProxy.TRANSLATE)
             "account" -> go(SearchProxy.ACCOUNT)
+            "time" -> openTime()
             "bookmark" -> if (t != null && !t.home && t.url.startsWith("http")) { Haptic.play("fire"); toast(if (store.toggleBookmark(t.url, t.title)) "★ Lesezeichen gesetzt" else "Lesezeichen entfernt") } else toast("Erst eine Seite öffnen")
             "widget" -> if (!SearchWidget.pin(this)) toast("Startbildschirm lange drücken → Widgets → Dulidan Suche")
             "fwd" -> t?.web?.let { if (it.canGoForward()) it.goForward() }
@@ -668,6 +688,100 @@ class MainActivity : Activity() {
     }
 
     private fun toast(msg: String) = toaster.show(msg)
+
+    /* ===================== Zeitreise ===================== */
+    /* Nach dem Laden kurz warten (Bilder, Preise), dann einen Stand aufnehmen – nur sichtbare Tabs, nie während der Zeitreise */
+    private fun scheduleRecord(t: Tab, url: String) {
+        if (!TimeTravel.recordable(url)) return
+        val seq = ++t.recSeq
+        ui.postDelayed({
+            val w = t.web ?: return@postDelayed
+            if (seq != t.recSeq || t.url != url || t != active || t.home || w.visibility != View.VISIBLE || timeLayer != null) return@postDelayed
+            w.evaluateJavascript(TimeTravel.READ) { res ->
+                val o = readResult(res) ?: return@evaluateJavascript
+                if (t.url != url || t.web != w) return@evaluateJavascript
+                val text = o.optString("text"); val y = o.optInt("y"); val h = o.optInt("h")
+                if (!TimeTravel.needsShot(url, text, y)) return@evaluateJavascript
+                val b = pageShot(w, 720) ?: return@evaluateJavascript
+                val title = t.title
+                thread(isDaemon = true) { TimeTravel.store(url, title, text, y, h, jpeg(b, 72)) }
+            }
+        }, 2500)
+    }
+    /* evaluateJavascript liefert den String noch einmal als JSON verpackt */
+    private fun readResult(res: String?): org.json.JSONObject? = try {
+        if (res == null || res == "null") null else org.json.JSONObject(org.json.JSONArray("[$res]").getString(0))
+    } catch (_: Exception) { null }
+    private fun pageShot(v: View, maxW: Int): Bitmap? {
+        if (v.width <= 0 || v.height <= 0) return null
+        return try {
+            val s = (maxW.toFloat() / v.width).coerceAtMost(1f)
+            val b = Bitmap.createBitmap((v.width * s).toInt().coerceAtLeast(1), (v.height * s).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            val c = Canvas(b); c.scale(s, s); v.draw(c); b
+        } catch (_: Throwable) { null }
+    }
+    private fun jpeg(b: Bitmap, q: Int): ByteArray = java.io.ByteArrayOutputStream().use { b.compress(Bitmap.CompressFormat.JPEG, q, it); it.toByteArray() }
+
+    private fun openTime() {
+        if (timeLayer != null) return
+        val t = active
+        val w = t?.web
+        if (t == null || t.home || w == null || !t.url.startsWith("http")) { toast("Zeitreise geht auf Webseiten – öffne erst eine Seite"); return }
+        val url = TimeTravel.realUrl(t.url)
+        Haptic.play("fire")
+        w.evaluateJavascript(TimeTravel.READ) { res ->
+            val o = readResult(res)
+            val b = pageShot(w, 900)
+            if (o == null || b == null) { toast("Zeitreise ging gerade nicht"); return@evaluateJavascript }
+            val opened = System.currentTimeMillis(); val title = t.title
+            thread(isDaemon = true) {
+                val shot = jpeg(b, 80)
+                ui.post {
+                    if (active != t || timeLayer != null) return@post
+                    TimeTravel.session = TimeTravel.Session(url, title, o.optString("text"), shot, opened)
+                    showTimeLayer()
+                }
+            }
+        }
+    }
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun showTimeLayer() {
+        hideKeyboard()
+        val v = WebView(this)
+        v.setBackgroundColor(Dw.BG)
+        v.settings.javaScriptEnabled = true
+        v.isVerticalScrollBarEnabled = false; v.overScrollMode = View.OVER_SCROLL_NEVER
+        v.webViewClient = object : WebViewClient() {
+            /* Die Ebene navigiert nirgendwohin */
+            override fun shouldOverrideUrlLoading(view: WebView, r: WebResourceRequest) = true
+            /* Nur eigene Dateien und /api/time – nichts aus dem Netz */
+            override fun shouldInterceptRequest(view: WebView, r: WebResourceRequest): WebResourceResponse? {
+                val u = r.url
+                val empty = WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                if (u.scheme != "https" || u.host != SearchProxy.HOST) return empty
+                val path = u.path ?: "/"
+                if (path.startsWith("/api/time")) {
+                    val trusted = r.requestHeaders.entries.firstOrNull { it.key.equals("x-dw", true) }?.value == "1"
+                    return TimeTravel.handle(path, { u.getQueryParameter(it) }, trusted) { ui.post(it) }
+                }
+                val file = path.removePrefix("/")
+                if (file.contains("..") || !(file.startsWith("time/") || file.startsWith("search/fonts/"))) return empty
+                val type = when (file.substringAfterLast('.')) { "html" -> "text/html"; "css" -> "text/css"; "js" -> "text/javascript"; "woff2" -> "font/woff2"; else -> "application/octet-stream" }
+                return try { WebResourceResponse(type, if (type.startsWith("text/")) "utf-8" else null, assets.open(file)) } catch (_: Exception) { empty }
+            }
+            override fun onRenderProcessGone(view: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { closeTime(); return true }
+        }
+        val d = resources.displayMetrics.density
+        v.loadUrl("https://${SearchProxy.HOST}/time/index.html?top=${(insetTop / d).toInt()}&bot=${(insetBottom / d).toInt()}&anim=${Dw.anim}")
+        root.addView(v, root.indexOfChild(topFx), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        timeLayer = v
+    }
+    private fun closeTime() {
+        val v = timeLayer ?: return
+        timeLayer = null
+        root.removeView(v); v.destroy()
+        TimeTravel.session = null
+    }
 
     /* ===================== Updates ===================== */
     private fun onUpdate(s: Updater.State) {
@@ -733,6 +847,7 @@ class MainActivity : Activity() {
     private fun handleBack(): Boolean {
         when {
             fullView != null -> (active?.web?.webChromeClient as? ChromeClient)?.onHideCustomView()
+            timeLayer != null -> timeLayer?.evaluateJavascript("window.dwBack?dwBack():0", null)
             menu.open -> menu.hide()
             calc.open -> calc.hide()
             switcher.visibility == View.VISIBLE -> switcher.hide()
@@ -752,7 +867,7 @@ class MainActivity : Activity() {
         /* Beim Zurückkommen (z. B. nach dem Erlauben) wieder nach Updates schauen; intern höchstens alle 3 h */
         if (::updater.isInitialized) ui.postDelayed({ updater.check() }, 2500)
     }
-    override fun onDestroy() { for (t in tabs) t.web?.destroy(); home.destroy(); super.onDestroy() }
+    override fun onDestroy() { timeLayer?.destroy(); for (t in tabs) t.web?.destroy(); home.destroy(); super.onDestroy() }
 
     private var geoPending: Pair<String, GeolocationPermissions.Callback>? = null
     override fun onRequestPermissionsResult(req: Int, perms: Array<out String>, res: IntArray) {

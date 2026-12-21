@@ -359,6 +359,7 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
   - `SearchWidget.kt`: Startbildschirm-Widget (Suche, Sprachsuche, Rechner)
   - `SearchProxy.kt`: eigene Seiten unter `https://dulidan.search/`: `search/`, `maps/`, `translate/`, `vendor/maplibre/`, `vendor/bergamot/`, `calc.js`. API wie am Desktop: `/api/fetch` (gleiche Host-Whitelist wie `main.js`, OSM-Dienste mit App-Kennung `DulidanWeb/<ver> (Android; +repo)`), `/api/mapconfig` (OpenFreeMap), `/api/model`. Alles nur mit `x-dw: 1`. `labelOf()` zeigt „Maps · ort“/„Übersetzer · text“ in der Leiste.
   - `Models.kt`: Bergamot-Sprachpakete laden, prüfen, ablegen (wie `main/translate-models.js`)
+  - `TimeTravel.kt`: **Zeitreise** wie am PC. Aufnahme in `MainActivity.scheduleRecord` 2,5 s nach `onPageFinished` (nur sichtbarer aktiver Tab): `TimeTravel.READ` per `evaluateJavascript` (Text, scrollY, Höhe), `needsShot` (gleicher Text < 6 h → nur Lesestelle), sonst Foto per `View.draw` (720 px breit, JPEG 72) → `filesDir/timetravel/` (gleiches Format und gleiche Grenzen wie `main/timetravel.js`). Lesestelle per `setOnScrollChangeListener` in CSS-Pixeln (`scrollY / scale`), bei `onPageStarted` per `leave()` an den letzten Stand. Menü-Kachel „⏪ Zeitreise“ → `openTime()` legt eine **eigene WebView-Ebene** über alles und lädt `shared/time/` (`https://dulidan.search/time/index.html?top=&bot=&anim=`). Nur diese Ebene beantwortet `/api/time` (`info`, `snap`, `wayback`, `open`, `scroll`, `forget`, `close`, `haptic`, Bilder `/api/time/now.jpg` und `/api/time/img?t=`), alles andere aus dem Netz blockt sie; `time/` steht bewusst **nicht** in `SearchProxy.FILES`, Tabs kommen also nie an die Stände. Zurück-Taste → `dwBack()`. Wayback-CDX nativ (`HttpURLConnection`).
   - `Updater.kt`: Ablauf beim Start und bei `onResume`, höchstens alle 3 h:
     1. Liest `android-version.json`.
     2. Im WLAN lädt es neue Versionen **automatisch** in den Cache, im Mobilfunk fragt die Pille erst.
@@ -382,7 +383,7 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
   - Akzent: 6 Presets plus „eigene Farbe“ über den Spektrum-Regler (`SpectrumBar` in `Panels.kt`). `Dw.apply(key, custom)` leitet die drei Töne ab wie der Desktop.
   - **Widget-Farbe:** „Wie App“, ein Akzent oder eigene Farbe. `SearchWidget` zeichnet Rand, Mikro- und Rechner-Knopf als Bitmap in dieser Farbe, weil sich Verläufe in RemoteViews nicht umfärben lassen.
   - Bei jedem Farbwechsel ruft die App `SearchWidget.refresh()`.
-- **Auf Android fehlen noch:** Disko-Modus, Musik-Analyse, Passwörter/Autofill, die Designs. Vorher fragen. Maps, Übersetzer, Konto + Sync und Lesezeichen sind drin.
+- **Auf Android fehlen noch:** Disko-Modus, Musik-Analyse, Passwörter/Autofill, die Designs. Vorher fragen. Maps, Übersetzer, Konto + Sync, Lesezeichen und Zeitreise sind drin.
 
 ---
 
@@ -431,6 +432,7 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
   - `russia.js`: Design Россия (Farben, Kuppeln, Schnee, Texte, Logo, Wechsel Japan → Russland → Dulidan)
   - `account.js`: Dulidan-Konto (registrieren, Server sieht nur Datensalat, zweites Gerät liest/schreibt, Löschen beidseitig, Design kommt an, Abmelden, falsches Passwort), braucht `node tests/fixtures/supabase-mock.js`
   - `mobileaccount.js`: Konto-Seite im Handy-Format
+  - `mobiletime.js`: Zeitreise-Seite im Handy-Format (`/api/time` nachgebaut: Jetzt, Wischen zum eigenen Stand mit Preis/Diff/Lesestelle, Regler zum Archiv, Öffnen, Zurück)
   - `timetravel.js`: Zeitreise (Stände speichern, Preis/Diff, Archiv öffnen und zurück, Lesestelle)
   - `watch.js`: Seiten-Wächter (markieren, Änderung, Vorher/Nachher, Gesehen)
   - `snip.js`: Snipping-Tool (Bereich, Werkzeuge, Speichern, Kopieren, ganze Seite über `fixtures/site/long.html`)
@@ -527,7 +529,7 @@ Der Nutzer findet die Idee „geil“: ein Modus **ohne Video**, nur Motion-Art-
 - Weitere Ideen, die schon vorgeschlagen wurden und noch nicht entschieden sind:
   - ~~Sync zwischen PC und Handy~~ → erledigt (3.10)
   - **Multiplayer „Zusammen surfen“** (Nutzer-Idee, noch nicht entschieden): über Supabase Realtime (Broadcast + Presence), Einladen per Code, Video synchron (Play/Pause/Spulen), Mauszeiger/Scroll/Markierungen der anderen, mehrere Tabs. Jeder lädt die Seite selbst (kein Bildschirm-Teilen).
-  - ~~Zeitreise für Webseiten~~ → am PC erledigt (siehe „Weitere Desktop-Funktionen“), Android offen. Ursprüngliche Idee: eigene Besuche als Schnappschüsse mit Zeitstrahl, fremde Stände über das Internet Archive (Wayback/CDX), Text-Vergleich. „In die Zukunft“ nur für einzelne Seiten.
+  - ~~Zeitreise für Webseiten~~ → am PC und auf Android erledigt (siehe „Weitere Desktop-Funktionen“ und `TimeTravel.kt`). Ursprüngliche Idee: eigene Besuche als Schnappschüsse mit Zeitstrahl, fremde Stände über das Internet Archive (Wayback/CDX), Text-Vergleich. „In die Zukunft“ nur für einzelne Seiten.
   - Passwörter und Autofill fürs Handy (mit Fingerabdruck)
   - Ergebnisseite: Wetter-Karte, Währungs- und Einheiten-Umrechner, Live-Vorschläge
   - Lesemodus, Inkognito-Tabs
