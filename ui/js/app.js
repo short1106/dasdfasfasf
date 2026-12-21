@@ -23,6 +23,7 @@ import { audio, feed as feedAudio, onAudio, onKick, forgetTab } from './audio.js
 import { createOverview } from './overview.js';
 import { musicState, apply as applyMusic, trackName } from './bgmusic.js';
 import { groups, ensureGroup, layoutGroups, chipBurst, tabMenu, PRESETS } from './groups.js';
+import { initAccount, syncTabs, accountCommands, ACCOUNT_PAGE } from './accountsync.js';
 
 const body = document.body, homeEl = $('#home');
 const omniInput = $('#omniInput'), bigInput = $('#bigInput'), omniForm = $('#omni'), bigForm = $('#bigbar');
@@ -282,11 +283,11 @@ api.update.state().then(showUpdate).catch(() => {});
 
 /* Suchbegriff, wenn der Tab die eigene Ergebnisseite zeigt */
 function searchQuery(url) {
-  if (!url || !(url.startsWith(SEARCH_PAGE) || url.startsWith(TRANSLATE_PAGE) || url.startsWith(MAPS_PAGE))) return null;
+  if (!url || !(url.startsWith(SEARCH_PAGE) || url.startsWith(TRANSLATE_PAGE) || url.startsWith(MAPS_PAGE) || url.startsWith(ACCOUNT_PAGE))) return null;
   try { return new URL(url).searchParams.get('q') || ''; } catch { return null; }
 }
 /* Name der eigenen Seite für die Adressleiste */
-const ownPage = url => (url && url.startsWith(TRANSLATE_PAGE) ? 'Übersetzer' : url && url.startsWith(MAPS_PAGE) ? 'Maps' : 'Dulidan');
+const ownPage = url => (url && url.startsWith(TRANSLATE_PAGE) ? 'Übersetzer' : url && url.startsWith(MAPS_PAGE) ? 'Maps' : url && url.startsWith(ACCOUNT_PAGE) ? 'Dulidan-Konto' : 'Dulidan');
 
 function submit(target, form) {
   if (target.kind === 'calc') {
@@ -606,7 +607,8 @@ const COMMANDS = () => [
   { icon: 'x', name: 'Zoom zurücksetzen', key: 'Strg 0', run: () => zoom(0) },
   { icon: 'power', name: 'Boot-Sequenz abspielen', run: replayBoot },
   { icon: 'trash', name: 'Verlauf löschen', run: () => { clearHistory(); toast('Verlauf gelöscht'); } },
-  { icon: 'power', name: 'Dulidan Web beenden', run: quit }
+  { icon: 'power', name: 'Dulidan Web beenden', run: quit },
+  ...accountCommands()
 ];
 function setAnim(v) { setSetting('anim', v); toast('Animationen: ' + v.toUpperCase()); }
 function nextAccent() {
@@ -693,9 +695,11 @@ function onTabState(t, e) {
   if (typeof e.zoom === 'number') t.zoom = e.zoom;
   if (wasLoading && !t.loading) { endProgress(t); view.navEnded(t); }
   if (!wasLoading && t.loading) startProgress(t);
-  /* Inkognito: nichts in den Verlauf */
-  if (t.url !== prevUrl) { if (!t.incognito) addHistory(t.url, t.title, t.favicon); saveSession(); }
+  /* Verlauf: jede vom Main gemeldete Adresse einmal eintragen. Nicht über prevUrl – go() setzt t.url schon vor dem Laden,
+     dann sähe eine eingetippte Adresse „unverändert“ aus und landete nie im Verlauf. Inkognito: nichts. */
+  if (e.url && e.url !== t.histUrl) { t.histUrl = e.url; if (!t.incognito) addHistory(t.url, t.title, t.favicon); }
   else if (t.title !== prevTitle && !t.incognito) updateHistory(t.url, { title: t.title });
+  if (t.url !== prevUrl) saveSession();
   strip.update(t);
   if (t === active) updateToolbar();
 }
@@ -867,6 +871,8 @@ function saveSession(now = false) {
     const keep = ids.filter(id => { const t = tabs.get(id); return t && !t.incognito; });
     store.set('dw_session', { tabs: keep.map(id => { const t = tabs.get(id); return !t.home && /^https?:/i.test(t.url) ? t.url : ''; }), active: Math.max(0, keep.indexOf(active && active.id)),
       g: keep.map(id => tabs.get(id).group || ''), groups: [...groups.values()].map(g => ({ name: g.name, color: g.color, emoji: g.emoji, collapsed: g.collapsed })) });
+    /* Fürs Konto: welche Seiten hier offen sind (andere Geräte sehen sie unter „Deine Geräte“) */
+    syncTabs(keep.map(id => tabs.get(id)).filter(t => !t.home && /^https?:/i.test(t.url)).map(t => ({ url: t.url, title: t.title || '' })));
   };
   if (now) write(); else saveT = setTimeout(write, 300);
 }
@@ -897,6 +903,7 @@ async function start() {
   initWallet();
   initCalc();
   initPanels({ newTab: () => newTab(), group: () => openGroupMenu(active), incognito: () => ACTIONS.incognito(), snip: () => ACTIONS.snip(), watch: () => ACTIONS.watch(), overview: () => ov.open(), passwords: () => ACTIONS.passwords(), wallet: () => ACTIONS.wallet(), calc: () => ACTIONS.calc(), translate: () => ACTIONS.translate(), maps: () => ACTIONS.maps(), palette: q => pal.open(q), downloads: ACTIONS.downloads, settings: ACTIONS.settings, replayBoot, autostart: async on => { const r = await api.autostart.set(on); if (r && r.ok === false) toast(r.msg); else toast(on ? 'Dulidan Web startet jetzt mit Windows' : 'Autostart aus'); }, clearHistory: () => { clearHistory(); toast('Verlauf gelöscht'); }, quit, toast });
+  initAccount({ open: url => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) activate(ex); else newTab(url); }, newTab: url => newTab(url), toast });
   pal.initPalette({
     tabs: () => strip.ids().map(id => tabs.get(id)).filter(Boolean).map(t => Object.assign(t, { active: t === active })),
     activate: t => activate(t),

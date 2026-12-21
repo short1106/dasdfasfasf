@@ -15,6 +15,7 @@ const lyrics = require('./main/lyrics.js');
 const translateModels = require('./main/translate-models.js');
 const goals = require('./main/goals.js');
 const watcher = require('./main/watcher.js');
+const account = require('./main/account.js');
 const { pageMenu } = require('./main/contextmenu.js');
 
 const ROOT = __dirname;
@@ -119,6 +120,13 @@ function serveApp(ses) {
       return Response.json(goals.get());
     }
     if (u.pathname === '/api/mapconfig') return Response.json(MAP_CONFIG);
+    /* Dulidan-Konto: Anmelden, Sync, Geräte (nur eigene Seiten mit x-dw; fremde Seiten scheitern an der CORS-Vorabanfrage) */
+    if (u.pathname === '/api/account') {
+      if (req.headers.get('x-dw') !== '1') return new Response('Forbidden', { status: 403 });
+      let body = {};
+      if (req.method === 'POST') { try { body = JSON.parse(await req.text()) || {}; } catch {} }
+      return Response.json(await account.api(String(u.searchParams.get('op') || 'state'), body));
+    }
     const pre = Object.keys(VENDOR).find(p => u.pathname.startsWith(p));
     const file = pre
       ? path.normalize(path.join(VENDOR[pre], decodeURIComponent(u.pathname.slice(pre.length))))
@@ -692,6 +700,10 @@ function ipc() {
     return false;
   });
   h('adblock:set', on => adblock.setEnabled(!!on));
+  /* Dulidan-Konto: die Oberfläche meldet Lesezeichen, Verlauf, Tabs und Einstellungen */
+  h('account:local', (kind, payload) => account.setLocal(String(kind), payload));
+  h('account:state', () => account.state());
+  h('account:sync', () => account.syncNow());
   h('update:state', () => ({ ...updater.current(), current: app.getVersion() }));
   h('update:install', () => updater.install());
   h('disco:start', id => discoStart(Number(id)));
@@ -853,6 +865,7 @@ app.on('web-contents-created', (_, wc) => {
 app.whenReady().then(() => {
   serveApp(session.defaultSession);
   lyrics.initSync(app.getPath('userData'));
+  account.init({ userData: app.getPath('userData'), emit: (type, d) => ui(type, type === 'open-tab' ? d : { d }) });
   goals.init(app.getPath('userData'), url => net.fetch(process.env.DW_PROXY_BASE ? process.env.DW_PROXY_BASE + '/' + url.replace(/^https:\/\//, '') : url, { signal: AbortSignal.timeout(10000) }), celebrateGoal);
   translateModels.init(app.getPath('userData'), url => proxySession().fetch(url, { signal: AbortSignal.timeout(180000) }));
   ipc();

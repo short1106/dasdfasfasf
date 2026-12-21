@@ -321,3 +321,20 @@ body.inco .inco-hero{display:block;animation:incoIn .9s var(--elastic) both}
 .tgm-in{width:100%;margin:6px 0 2px;padding:8px 10px;border-radius:9px;border:1px solid rgba(var(--mag-rgb),.3);background:rgba(255,255,255,.04);color:var(--text);font:12.5px var(--sans);outline:none}
 .tgm-in:focus{border-color:var(--pink);box-shadow:0 0 0 3px rgba(var(--pink-rgb),.15)}
 .tgm-sep{height:1px;margin:6px 4px;background:rgba(255,255,255,.08)}
+
+/* ===== Dulidan-Konto: Knopf in der Titelleiste (Initiale im Verlaufsring, dreht beim Sync) ===== */
+.acc-btn{-webkit-app-region:no-drag;align-self:center;position:relative;width:30px;height:30px;margin-right:10px;border-radius:50%;border:0;padding:0;cursor:pointer;
+  display:grid;place-items:center;background:rgba(255,255,255,.04);color:var(--muted,#a49cb6);transition:transform .35s var(--spring,ease),color .2s}
+.acc-btn:hover{transform:scale(1.12);color:#fff}
+.acc-btn .acc-u{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.acc-btn .acc-i{display:none;font:700 13px/1 'Space Grotesk',sans-serif;color:#fff;position:relative}
+.acc-ring{position:absolute;inset:0;border-radius:50%;padding:2px;background:conic-gradient(from 0deg,var(--vio),var(--mag),var(--pink),var(--vio));
+  -webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:.35;transition:opacity .3s}
+.acc-btn.on{background:radial-gradient(circle at 35% 30%,rgba(var(--pink-rgb),.55),rgba(var(--vio-rgb),.75));box-shadow:0 0 14px rgba(var(--mag-rgb),.45)}
+.acc-btn.on .acc-ring{opacity:1}
+.acc-btn.on .acc-u{display:none}
+.acc-btn.on .acc-i{display:block}
+.acc-btn.syncing .acc-ring{animation:accSpin .9s linear infinite;background:conic-gradient(from 0deg,transparent 0 40%,var(--pink) 70%,#fff 100%)}
+.acc-btn.err::after{content:'';position:absolute;right:-1px;top:-1px;width:8px;height:8px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 8px #ff4d6d}
+@keyframes accSpin{to{transform:rotate(360deg)}}
+html[data-anim=aus] .acc-btn.syncing .acc-ring{animation:none}

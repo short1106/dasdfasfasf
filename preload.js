@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('dulidan', {
     config: call('pw:config'), never: call('pw:never'), unnever: call('pw:unnever'), respond: call('pw:respond'), backend: call('pw:backend')
   },
   adblock: call('adblock:set'),
+  account: { local: call('account:local'), state: call('account:state'), sync: call('account:sync') },
   update: { state: call('update:state'), install: call('update:install') },
   disco: { start: call('disco:start'), stop: call('disco:stop') },
   autostart: { get: call('autostart:get'), set: call('autostart:set') },
