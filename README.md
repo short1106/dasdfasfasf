@@ -87,6 +87,7 @@ Beim ersten Start läuft die Boot-Sequenz (mit Enter oder Esc überspringbar). S
 | `Strg+Umschalt+N` | Neuer Inkognito-Tab |
 | `Strg+Umschalt+S` | Screenshot (Snipping-Tool) |
 | `Strg+Umschalt+G` | Tab-Gruppe für den aktiven Tab wählen |
+| `Strg+Umschalt+H` | Zeitreise: diese Seite zurückspulen |
 | `Strg+Umschalt+P` | Bild-in-Bild: Video als schwebendes Fenster über allen Programmen |
 | `Strg+W` | Tab schließen |
 | `Strg+Tab` / `Strg+Umschalt+Tab` | Nächster / vorheriger Tab |
@@ -257,6 +258,7 @@ Rechnen geht direkt in der Leiste. Bei `200*15%` steht als erster Vorschlag `= 3
 - **Hintergrundmusik** (Einstellungen → Hintergrundmusik): Auf der Startseite läuft der Soundtrack aus Dulidanopoly passend zum Design: DULIDAN ANTHEM, im Japan-Design SAKURA NO KAZE, im Russland-Design DULIDAN KAZACHOK. Sobald eine Webseite offen ist oder etwas anderes Ton macht, blendet die Musik aus. Lautstärke-Regler und Schalter in den Einstellungen.
 - **Design „Қазақстан“** (Einstellungen → Design → ҚАЗАҚСТАН): Himmelblau, Weiß und Gold. Eine goldene Sonne mit Strahlen dreht sich hinter dem Logo, in der Mitte steht das goldene Dulidan-D mit Steppenadler darunter, links ein goldenes Ornament-Band, unten die Steppe mit Jurten, dazu Goldstaub und kasachische Schrift.
 - **Design „Россия“** (Einstellungen → Design → РОССИЯ): Winternacht mit Schneefall über der ganzen Oberfläche, Zwiebelkuppeln mit leuchtenden Fenstern, Gold und Purpurrot, kyrillische Schrift und das Russland-Logo in der Mitte.
+- **Zeitreise** (Uhr-Knopf in der Leiste, `Strg+Umschalt+H`, Palette): Spul jede Seite zurück wie ein Video. Dulidan Web merkt sich bei jedem Besuch ein Foto, den Text, den Preis und wie weit du gelesen hast (nur auf deinem PC, nicht im Inkognito). Unten liegt ein Zeitstrahl: pinke Punkte sind deine eigenen Besuche, cyanfarbene ältere Stände aus dem Internet Archive. Rechts siehst du, was seitdem verschwunden oder neu ist, den Preis damals → jetzt samt Verlauf und einen Knopf „Hier hattest du aufgehört“. Archiv-Stände öffnest du mit Enter im Tab.
 - **Seiten-Wächter** (Rechtsklick → „Bereich beobachten …“, Menü oder Palette): Du fährst mit der Maus über die Seite, das Element darunter leuchtet. Mit dem Mausrad machst du den Bereich größer oder kleiner, ein Klick legt ihn fest (Preis, Ticket, Ergebnis …). Dulidan Web prüft ihn alle 15 Minuten im Hintergrund, mit deinen Anmeldungen. Ändert sich etwas, kommt eine Windows-Benachrichtigung, und im Panel siehst du ein Vorher/Nachher-Bild samt altem und neuem Text.
 - **Design „Japan 和“** (Einstellungen → Design → JAPAN 和): Die ganze Oberfläche wird japanisch, mit Indigo-Nacht, roter Sonne, fallenden Kirschblüten, Mincho-Schrift, senkrechter japanischer Schrift, roten Bändern und dem Japan-Logo in der Mitte.
 - **Inkognito-Tabs** (`Strg+Umschalt+N`, Menü oder Palette): eigener Tab mit Masken-Symbol und kühlem Farbschema.

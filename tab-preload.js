@@ -16,7 +16,7 @@ function report() {
   if (!d) return;
   const max = Math.max(1, d.scrollHeight - innerHeight);
   const p = Math.min(1, Math.max(0, scrollY / max));
-  if (Math.abs(p - last) > 0.002) { last = p; ipcRenderer.send('scroll', p); }
+  if (Math.abs(p - last) > 0.002) { last = p; ipcRenderer.send('scroll', p, Math.round(scrollY), d.scrollHeight); }
 }
 const TOP = window === window.top;
 const queue = () => { if (TOP && !queued) { queued = true; requestAnimationFrame(report); } };

@@ -16,6 +16,7 @@ const translateModels = require('./main/translate-models.js');
 const goals = require('./main/goals.js');
 const watcher = require('./main/watcher.js');
 const account = require('./main/account.js');
+const timetravel = require('./main/timetravel.js');
 const { pageMenu } = require('./main/contextmenu.js');
 
 const ROOT = __dirname;
@@ -215,6 +216,14 @@ function wire(t, wc) {
   wc.on('page-title-updated', push);
   wc.on('did-start-loading', push);
   wc.on('did-stop-loading', push);
+  /* Zeitreise: Schnappschuss kurz nach dem Laden (Seite hat sich gesetzt), nie im Inkognito */
+  const snap = () => {
+    if (t.incognito) return;
+    clearTimeout(t.ttT);
+    t.ttT = setTimeout(() => { if (!wc.isDestroyed() && !wc.isLoading()) timetravel.record(wc, wc.getURL(), wc.getTitle()).catch(() => {}); }, Number(process.env.DW_TT_DELAY) || 2500);
+  };
+  wc.on('did-stop-loading', snap);
+  wc.on('did-navigate-in-page', (_, url, isMain) => { if (isMain) snap(); });
   wc.on('did-navigate', push);
   wc.on('did-navigate-in-page', push);
   wc.on('page-favicon-updated', (_, icons) => ui('tab', { id: t.id, favicon: icons[0] || null }));
@@ -224,6 +233,8 @@ function wire(t, wc) {
       const g = isGoogleLogin(d.url);
       if (g !== !!t.firefox) { t.firefox = g; wc.setUserAgent(g ? FIREFOX_UA : chromeUA); }
     }
+    /* Zeitreise: Lesestelle der alten Seite merken, bevor sie geht */
+    if (d.isMainFrame && !d.isSameDocument && !t.incognito && t.readUrl) { timetravel.leave(t.readUrl, t.readY, t.readH); t.readUrl = null; }
     if (d.isMainFrame && !d.isSameDocument && !d.url.startsWith(ERROR_URL)) {
       t.blocked = 0; ui('blocked', { id: t.id, n: 0 });
       ui('nav-start', { id: t.id, url: d.url });
@@ -261,7 +272,11 @@ function wire(t, wc) {
   });
   wirePasswords(t, wc);
   wireAutofill(t, wc);
-  wc.ipc.on('scroll', (_, p) => { if (t.id === activeId) ui('scroll', { id: t.id, p: Number(p) || 0 }); });
+  wc.ipc.on('scroll', (e, p, y, hgt) => {
+    /* Lesestelle für die Zeitreise (nur Hauptrahmen) */
+    if (e.senderFrame === wc.mainFrame) { t.readY = Number(y) || 0; t.readH = Number(hgt) || 0; t.readUrl = wc.getURL(); }
+    if (t.id === activeId) ui('scroll', { id: t.id, p: Number(p) || 0 });
+  });
   wc.ipc.on('audio', (_, a) => {
     if (!Array.isArray(a) || a.length < 4 || a.length > 5) return;
     const [b, m, hi, l, k = 0] = a.map(v => Math.min(1, Math.max(0, Number(v) || 0)));
@@ -576,7 +591,7 @@ function wireAutofill(t, wc) {
 }
 
 /* ===== Shortcuts (aus UI und allen Tabs) ===== */
-const FOCUS_UI = new Set(['new-tab', 'incognito', 'snip', 'group', 'focus-omnibox', 'palette', 'settings', 'downloads', 'overview', 'find', 'passwords', 'calc']);  /* 'disco' bleibt im Tab */
+const FOCUS_UI = new Set(['new-tab', 'incognito', 'snip', 'timetravel', 'group', 'focus-omnibox', 'palette', 'settings', 'downloads', 'overview', 'find', 'passwords', 'calc']);  /* 'disco' bleibt im Tab */
 function keyName(i) {
   const c = i.control || i.meta, k = (i.key || '').toLowerCase();
   if (c && !i.alt) {
@@ -589,6 +604,7 @@ function keyName(i) {
     if (k === 'r' && i.shift) return 'calc';
     if (k === 'm' && i.shift) return 'disco';
     if (k === 's' && i.shift) return 'snip';
+    if (k === 'h' && i.shift) return 'timetravel';
     if (k === 'p' && i.shift) return 'pip';
     if (k === 'g' && i.shift) return 'group';
     if (k === 'r') return 'reload';
@@ -701,6 +717,29 @@ function ipc() {
   });
   h('adblock:set', on => adblock.setEnabled(!!on));
   /* Dulidan-Konto: die Oberfläche meldet Lesezeichen, Verlauf, Tabs und Einstellungen */
+  /* Zeitreise: Schnappschüsse der Seite im Tab, Internet Archive, Sprung zur Lesestelle */
+  h('time:list', async id => {
+    const w = wcOf(id); if (!w) return null;
+    const t = tab(id);
+    const url = timetravel.realUrl(w.getURL());
+    if (!/^https?:/i.test(url)) return null;
+    /* Erst den jetzigen Stand sichern, damit „Jetzt“ mit dem Text vergleichbar ist */
+    if (!t.incognito && url === w.getURL()) await timetravel.record(w, url, w.getTitle()).catch(() => {});
+    let text = '';
+    try { text = (await w.executeJavaScriptInIsolatedWorld(1340, [{ code: 'document.body ? document.body.innerText.slice(0, 200000) : ""' }])) || ''; } catch {}
+    return { ...timetravel.list(url), now: { text, price: timetravel.priceOf(text) }, archived: url !== w.getURL(), incognito: !!t.incognito };
+  });
+  h('time:get', (url, t) => timetravel.get(String(url), Number(t)));
+  h('time:wayback', url => timetravel.wayback(String(url)));
+  h('time:forget', url => timetravel.forget(String(url)));
+  h('time:open', (id, ts, url) => {
+    const target = ts === 'now' ? String(url) : timetravel.waybackUrl(String(ts), String(url));
+    const w = wcOf(id);
+    if (!w || !target || !/^https?:/i.test(target)) return false;
+    w.loadURL(target).catch(() => {});
+    return true;
+  });
+  h('time:scroll', (id, y) => { const w = wcOf(id); if (w) w.executeJavaScriptInIsolatedWorld(1340, [{ code: `scrollTo({ top: ${Math.max(0, Number(y) || 0)}, behavior: 'smooth' })` }]).catch(() => {}); });
   h('account:local', (kind, payload) => account.setLocal(String(kind), payload));
   h('account:state', () => account.state());
   h('account:sync', () => account.syncNow());
@@ -865,6 +904,7 @@ app.on('web-contents-created', (_, wc) => {
 app.whenReady().then(() => {
   serveApp(session.defaultSession);
   lyrics.initSync(app.getPath('userData'));
+  timetravel.init(app.getPath('userData'));
   account.init({ userData: app.getPath('userData'), emit: (type, d) => ui(type, type === 'open-tab' ? d : { d }) });
   goals.init(app.getPath('userData'), url => net.fetch(process.env.DW_PROXY_BASE ? process.env.DW_PROXY_BASE + '/' + url.replace(/^https:\/\//, '') : url, { signal: AbortSignal.timeout(10000) }), celebrateGoal);
   translateModels.init(app.getPath('userData'), url => proxySession().fetch(url, { signal: AbortSignal.timeout(180000) }));

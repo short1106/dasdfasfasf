@@ -314,6 +314,12 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
   - `snip:save` → `Bilder\Dulidan Screenshots\Screenshot JJJJ-MM-TT HH-MM-SS.png`, `snip:show` öffnet den Ordner.
 - **Bild-in-Bild** (`Strg+Umschalt+P`, Knopf `#btnPip` neben Disko wenn Ton läuft, Palette, Rechtsklick auf Video): Main `pip:toggle` führt mit Nutzer-Geste `requestPictureInPicture()` am größten laufenden Video aus (erst Hauptrahmen, dann iframes), `disablePictureInPicture` wird entfernt. Das Chromium-PiP-Fenster bleibt über allen Programmen. Test `tests/e2e/pip.js`.
 - **Torjubel `main/goals.js`:** Vereinskarte der Ergebnisseite → „☆ Torjubel für …“ → `/api/club?set=<filter>&name=` (nur Desktop, `x-dw`), gespeichert in `userData/club.json`. Main fragt `getmatchesbyteam/<filter>/1/1` ab (90 s, bei laufendem Spiel 30 s; Test: `DW_GOAL_POLL`). Erster Blick auf ein laufendes Spiel wird nur gemerkt. Eigenes Tor → `celebrateGoal()`: Windows-Benachrichtigung plus `goalFx()` (Konfetti von den Rändern, „TOOOR!“, Spielstand) per `executeJavaScriptInIsolatedWorld(1338)` in der sichtbaren Seite, sonst in der Oberfläche. Gegentor nur kleine Meldung. Palette „Torjubel testen“. Test `tests/e2e/goals.js` (`/__goal` im Nachbau).
+- **Zeitreise `main/timetravel.js` + `ui/js/timetravel.js`** (Uhr-Knopf `#btnTime`, `Strg+Umschalt+H`, Palette „Zeitreise …“):
+  - **Aufnehmen:** nach `did-stop-loading`/`did-navigate-in-page` entprellt (2,5 s, Test `DW_TT_DELAY`) JPEG per `capturePage`, `innerText`, erster Preis (`priceOf`), nicht im Inkognito, keine Archiv-Adressen. Ablage `userData/timetravel/index.json` + `<sha1>/<t>.jpg|.txt`, höchstens 40 Stände pro Adresse und 1500 insgesamt; gleicher Text innerhalb 6 h aktualisiert nur den letzten Stand.
+  - **Lesestelle:** `tab-preload.js` schickt bei `scroll` zusätzlich `scrollY` und `scrollHeight`; Main merkt sie pro Tab (`t.readY/readH/readUrl`, nur Hauptrahmen) und schreibt sie bei `did-start-navigation` per `timetravel.leave(url, y, h)` an den letzten Stand. (Per JS beim Verlassen ging nicht: dann läuft schon das neue Dokument.)
+  - **Archiv:** Wayback-CDX (`/cdx/search/cdx?…&collapse=timestamp:8&limit=-200`, Test `DW_WAYBACK_BASE`), geöffnet als `/web/<ts>/<url>` im Tab (`time:open`). Auf einer Archiv-Seite gilt die echte Adresse (`realUrl`).
+  - **Overlay:** Foto des Tabs (`view.hold('time')`), Zeitstrahl unten mit gleichen Abständen und Jahreszahlen, Ziehen/←/→/Pos1/Ende/Enter/Esc, Bandsalat-Glitch beim Spulen. Rechts: Preis damals → jetzt, Preisverlauf (SVG), Zeilen-Diff weg/neu, „Hier hattest du aufgehört (x %)“ (`time:scroll`, isolierte Welt 1340), Stände löschen.
+  - Test `tests/e2e/timetravel.js` (schreibt `fixtures/site/zeit.html` selbst, Wayback-Nachbau auf Port 8794). **Gegen das echte Internet Archive ungetestet.**
 - **Seiten-Wächter `main/watcher.js`:** Rechtsklick „Bereich beobachten …“, Menü, Palette. Markier-Skript in isolierter Welt 1339 (Hover, Rad = Eltern/Kind, Klick, Esc), Selektor aus `#id` bzw. `nth-of-type`-Kette. Gespeichert in `userData/watch.json`, Bilder `userData/watch/<id>-a|b.png`. Prüfung alle 15 min (Test: `DW_WATCH_EVERY`) in unsichtbarem Offscreen-Fenster mit `persist:web` (Anmeldungen gelten), 2,5 s warten, `innerText` vergleichen; bei Änderung Foto „nachher“, Benachrichtigung, UI `watch-changed`. Panel `#watch` mit Vorher/Nachher, „Gesehen“ macht Nachher zum neuen Vorher. Test `tests/e2e/watch.js` (`fixtures/site/preis.html`).
 - **Autostart:** Einstellung „Mit Windows starten“ → `app.setLoginItemSettings`. Geht nur in der installierten App. Der Schalter liest beim Start den echten Zustand.
 - **Tabs robust:**
@@ -425,6 +431,7 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
   - `russia.js`: Design Россия (Farben, Kuppeln, Schnee, Texte, Logo, Wechsel Japan → Russland → Dulidan)
   - `account.js`: Dulidan-Konto (registrieren, Server sieht nur Datensalat, zweites Gerät liest/schreibt, Löschen beidseitig, Design kommt an, Abmelden, falsches Passwort), braucht `node tests/fixtures/supabase-mock.js`
   - `mobileaccount.js`: Konto-Seite im Handy-Format
+  - `timetravel.js`: Zeitreise (Stände speichern, Preis/Diff, Archiv öffnen und zurück, Lesestelle)
   - `watch.js`: Seiten-Wächter (markieren, Änderung, Vorher/Nachher, Gesehen)
   - `snip.js`: Snipping-Tool (Bereich, Werkzeuge, Speichern, Kopieren, ganze Seite über `fixtures/site/long.html`)
   - `mobileanswers.js`: Sofort-Antworten im Handy-Format
@@ -520,7 +527,7 @@ Der Nutzer findet die Idee „geil“: ein Modus **ohne Video**, nur Motion-Art-
 - Weitere Ideen, die schon vorgeschlagen wurden und noch nicht entschieden sind:
   - ~~Sync zwischen PC und Handy~~ → erledigt (3.10)
   - **Multiplayer „Zusammen surfen“** (Nutzer-Idee, noch nicht entschieden): über Supabase Realtime (Broadcast + Presence), Einladen per Code, Video synchron (Play/Pause/Spulen), Mauszeiger/Scroll/Markierungen der anderen, mehrere Tabs. Jeder lädt die Seite selbst (kein Bildschirm-Teilen).
-  - **Zeitreise für Webseiten** (Nutzer-Idee): eigene Besuche als Schnappschüsse mit Zeitstrahl, fremde Stände über das Internet Archive (Wayback/CDX), Text-Vergleich. „In die Zukunft“ nur für einzelne Seiten.
+  - ~~Zeitreise für Webseiten~~ → am PC erledigt (siehe „Weitere Desktop-Funktionen“), Android offen. Ursprüngliche Idee: eigene Besuche als Schnappschüsse mit Zeitstrahl, fremde Stände über das Internet Archive (Wayback/CDX), Text-Vergleich. „In die Zukunft“ nur für einzelne Seiten.
   - Passwörter und Autofill fürs Handy (mit Fingerabdruck)
   - Ergebnisseite: Wetter-Karte, Währungs- und Einheiten-Umrechner, Live-Vorschläge
   - Lesemodus, Inkognito-Tabs

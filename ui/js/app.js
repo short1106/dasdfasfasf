@@ -16,6 +16,7 @@ import { runBoot, booted } from './boot.js';
 import { addHistory, updateHistory, clearHistory, isBookmarked, toggleBookmark, history } from './data.js';
 import { sfx } from './sound.js';
 import { openSnip } from './snip.js';
+import { openTime } from './timetravel.js';
 import { applyJapan, refreshJapan } from './japan.js';
 import { applyRussia, refreshRussia, BAND_RU, BAND_RU2 } from './russia.js';
 import { applyKazakh, refreshKazakh, BAND_KZ, BAND_KZ2 } from './kazakh.js';
@@ -77,6 +78,7 @@ async function startDisco() {
 }
 discoBtn.addEventListener('click', () => startDisco());
 $('#btnSnip').addEventListener('click', () => openSnip(active));
+$('#btnTime').addEventListener('click', () => openTime(active));
 /* Bild-in-Bild: Video als schwebendes Fenster über allen Programmen */
 async function togglePip() {
   if (!active || active.home) return toast('Öffne erst eine Seite mit Video');
@@ -531,6 +533,7 @@ const ACTIONS = {
   'new-tab': () => newTab(),
   incognito: () => newTab(null, { incognito: true }),
   snip: () => openSnip(active),
+  timetravel: () => openTime(active),
   pip: () => togglePip(),
   group: () => openGroupMenu(active),
   'watch-pick': () => watchPick(),
@@ -567,6 +570,7 @@ const COMMANDS = () => [
   { icon: 'plus', name: 'Neuer Tab', key: 'Strg T', run: () => newTab() },
   { icon: 'mask', name: 'Neuer Inkognito-Tab', key: 'Strg ⇧ N', run: () => newTab(null, { incognito: true }) },
   { icon: 'snip', name: 'Screenshot / Snipping-Tool', key: 'Strg ⇧ S', run: () => openSnip(active) },
+  { icon: 'time', name: 'Zeitreise: diese Seite zurückspulen', key: 'Strg ⇧ H', run: () => openTime(active) },
   { icon: 'pip', name: 'Bild-in-Bild (Video schwebt über allem)', key: 'Strg ⇧ P', run: () => togglePip() },
   { icon: 'bolt', name: 'Torjubel testen', key: '', run: () => api.goalTest() },
   { icon: 'watch', name: 'Seiten-Wächter: Bereich markieren', key: '', run: () => watchPick() },
@@ -668,6 +672,7 @@ function keyName(e) {
   if (c && e.shiftKey && k === 'm') return 'disco';
   if (c && e.shiftKey && k === 'n') return 'incognito';
   if (c && e.shiftKey && k === 's') return 'snip';
+  if (c && e.shiftKey && k === 'h') return 'timetravel';
   if (c && e.shiftKey && k === 'p') return 'pip';
   if (c && e.shiftKey && k === 'g') return 'group';
   if (c && !e.altKey) return ({ t: 'new-tab', w: 'close-tab', l: 'focus-omnibox', k: 'palette', r: 'reload', ',': 'settings', j: 'downloads', d: 'bookmark', e: 'overview', f: 'find', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', 0: 'zoom-reset', tab: e.shiftKey ? 'prev-tab' : 'next-tab' })[k];
