@@ -103,6 +103,10 @@ class MainActivity : Activity() {
         Dw.apply(store.accent, store.customColor); Dw.anim = store.anim; adblockOn = store.adblock
         edgeToEdge()
         AdBlock.init(this)
+        /* Dulidan-Konto: Sync läuft im Hintergrund, Änderungen vom Konto landen hier */
+        Account.init(this, store)
+        Account.onSettings = { Dw.apply(store.accent, store.customColor); Dw.anim = store.anim; bar.pill.resetShader(); bar.invalidate(); homeThumbCache = null; pushHome(); SearchWidget.refresh(this); toast("☁ Einstellungen vom Konto übernommen") }
+        Account.onOpen = { newTab(it) }
 
         root = FrameLayout(this).apply { setBackgroundColor(Dw.BG) }
         pages = FrameLayout(this)
@@ -261,6 +265,8 @@ class MainActivity : Activity() {
 
     private fun saveSession() {
         store.saveSession(tabs.map { if (it.home) "" else it.url }, tabs.indexOf(active).coerceAtLeast(0))
+        /* Fürs Konto: offene Seiten dieses Handys (andere Geräte sehen sie) */
+        Account.tabs = tabs.filter { !it.home && it.url.startsWith("http") }.map { it.url to it.title }
     }
 
     /* Foto einer Seite für Übersicht und Übergang */
@@ -645,6 +651,8 @@ class MainActivity : Activity() {
             "maps" -> go(SearchProxy.MAPS)
             "traffic" -> go(SearchProxy.MAPS + "?layer=verkehr")
             "translate" -> go(SearchProxy.TRANSLATE)
+            "account" -> go(SearchProxy.ACCOUNT)
+            "bookmark" -> if (t != null && !t.home && t.url.startsWith("http")) { Haptic.play("fire"); toast(if (store.toggleBookmark(t.url, t.title)) "★ Lesezeichen gesetzt" else "Lesezeichen entfernt") } else toast("Erst eine Seite öffnen")
             "widget" -> if (!SearchWidget.pin(this)) toast("Startbildschirm lange drücken → Widgets → Dulidan Suche")
             "fwd" -> t?.web?.let { if (it.canGoForward()) it.goForward() }
             "copy" -> if (t != null && !t.home) { Calc.copy(this, t.url); toast("Link kopiert") }
@@ -740,7 +748,7 @@ class MainActivity : Activity() {
 
     override fun onPause() { super.onPause(); saveSession(); CookieManager.getInstance().flush(); homeJs("dwPause(true)"); bar.running = false }
     override fun onResume() {
-        super.onResume(); bar.running = true; if (active?.home == true) homeJs("dwPause(false)")
+        super.onResume(); bar.running = true; Account.later(1500); if (active?.home == true) homeJs("dwPause(false)")
         /* Beim Zurückkommen (z. B. nach dem Erlauben) wieder nach Updates schauen; intern höchstens alle 3 h */
         if (::updater.isInitialized) ui.postDelayed({ updater.check() }, 2500)
     }

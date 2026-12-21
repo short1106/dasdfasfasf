@@ -207,6 +207,17 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
 - **Wortzeiten:** exakt, wenn die Quelle Wörter liefert (YouTube json3, NetEase yrc, erweitertes LRC; dann sind die Wörter die der Quelle), sonst nach Silben (`syl`, Vokalgruppen bzw. CJK-Zeichen) über die Zeile verteilt (`planTimes`) und auf Silben-Impulse gepoppt.
 - **Test:** `tests/e2e/discosync.js` mit `intro.html` (`phrases.webm`, 6-s-Intro, LRC ohne Intro → erwartet +6 s, Sync-Datei 6).
 
+### 3.10 Dulidan-Konto und Sync (Desktop und Android)
+- **Server:** Supabase (Auth + PostgreSQL). Schema in `supabase/schema.sql`: `profiles` (Name, Farbe) und `vault` (`user_id, app, kind, id, data, deleted, srv`), Zeilen-Sicherheit (RLS) überall, Trigger setzt `srv` (Serverzeit) und `user_id`, höchstens 20.000 Einträge pro Konto. Spalte `app` = `web` für den Browser; spätere Dulidan-Apps bekommen eigene `app`-Werte oder Tabellen.
+- **Konfiguration:** `shared/account/config.json` `{url, key}` (Projekt-URL + öffentlicher anon/publishable key, darf ins Repo). Leer → Konto-Seite zeigt „Server noch nicht verbunden“. Test: `DW_SUPA_BASE` (+ `DW_SUPA_KEY`), `DW_SYNC_EVERY`.
+- **Ende-zu-Ende:** `authPw = hex(PBKDF2-SHA256(pw, "dulidan-auth:"+email, 100000, 32))` geht als Passwort an Supabase (Server sieht nie das echte Passwort), `master = PBKDF2(pw, "dulidan-sync:"+email, 100000, 64)` → `encKey`/`idKey`. IDs = HMAC-SHA256(idKey, kind+":"+url)[0..32], Daten = base64(iv | AES-256-GCM(aad = kind) | tag). **Format in `main/account.js` und `Account.kt` muss gleich bleiben** (geprüft: Node ↔ Kotlin in beide Richtungen, inkl. Umlaute). Passwort vergessen = Daten weg (wird beim Registrieren gesagt). Keine E-Mail-Rücksetzung anbieten, die würde die Schlüssel brechen.
+- **Arten:** `bm` Lesezeichen (Löschen als Grabstein `del`, erkannt über `seen` = früher lokal gesehen), `hist` Verlauf (500 neueste, neuere Zeit gewinnt), `tabs` offene Tabs je Gerät (Schlüssel = Geräte-ID, beim Abmelden Grabstein), `set` Einstellungen `engine, accent, custom, theme, center, anim` (neuere Zeit gewinnt; Android kennt `theme` nicht, behält es aber in `remoteSet`). Holen über `srv=gt.<cursor>`, eigenes Echo über `sent[kind:key] >= t` erkannt.
+- **Desktop:** `main/account.js` (Sync im Main, Token + Schlüssel per `safeStorage`, `userData/account.json`), `ui/js/accountsync.js` meldet Lesezeichen/Verlauf/Tabs/Einstellungen (`account:local`) und spielt Fremdes ein (`account-apply` → `mergeRemote` in `data.js`). Konto-Knopf `#btnAccount` in der Titelleiste (Initiale, dreht beim Sync), Palette „Dulidan-Konto“, „Konto jetzt synchronisieren“, „Tab von <Gerät>: …“.
+- **Konto-Seite `shared/account/`** (beide Plattformen gleich): Anmelden/Registrieren, „Schlüssel wird geschmiedet“, Geräte-Sternbild (Canvas), Tabs anderer Geräte, Lesezeichen, „Ein Konto für alles“. Spricht nur mit `/api/account?op=…&b=<json>` (Daten als Parameter, weil die Android-WebView POST-Inhalte nicht weiterreicht; die Anfrage verlässt das Gerät nie) mit `x-dw: 1`. Abmelden = zweimal tippen (kein `confirm()`, das zeigt die WebView nicht).
+- **Android:** `Account.kt` (gleiche Krypto als `AccountCrypto`, PBKDF2 von Hand über HMAC, Geheimes per Android-Keystore), `SearchProxy` leitet `/api/account` weiter und liefert `account/` aus. Neu: **Lesezeichen** in `Store.kt` (Menü-Kachel „★ Lesezeichen“), Verlauf jetzt mit Zeit/Anzahl, Einstellungen mit Zeitstempel `setT`. Menü-Kachel „☁ Konto“. Sync beim Start, `onResume`, nach Änderungen. **Auf echtem Gerät ungetestet**, nur kompiliert + Krypto gegen Node geprüft.
+- **Gegen echtes Supabase ungetestet** (Container ohne Zugriff). Tests: `tests/e2e/account.js` (Electron gegen `tests/fixtures/supabase-mock.js`, Port 8795, zweites Gerät in Node), `tests/e2e/mobileaccount.js` (Konto-Seite im Handy-Format).
+- **Supabase einrichten (Nutzer):** Projekt anlegen, SQL aus `supabase/schema.sql` im SQL-Editor ausführen, unter Authentication → Sign In / Providers → Email „Confirm email“ nach Wunsch (an = Bestätigungsmail, Seite zeigt Hinweis), URL + anon key in `config.json`.
+
 ### 3.9 Dulidan Maps `shared/maps/` (Desktop)
 - **Aufruf:** `maps …` in der Adressleiste. Der Shortcut zeigt jetzt auf Dulidan Maps statt Google Maps, ebenso die Startseiten-Karte „Dulidan Maps“, Palette und Menü. Die Adressleiste zeigt „Maps · ort“.
 - **Karte:** MapLibre GL **5.24** (bewusst die 5er-Reihe, Version 6 ist neu). Main liefert sie unter `/vendor/maplibre/` aus.
@@ -316,7 +327,9 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
   - Vor dem Speichern **immer fragen**. Danach nur vorschlagen und erst nach Klick einfüllen, **nie automatisch abschicken**.
   - **Die CVC wird nie gespeichert.**
   - In iframes füllt es nur Frames derselben Herkunft.
-- **Werbeblocker:** `main/adblock.js`, Ghostery mit Werbe- und Tracker-Listen samt Cache. Gezählt werden blockierte und umgeleitete Anfragen.
+- **Werbeblocker:** `main/adblock.js`, Ghostery mit Werbe- und Tracker-Listen samt Cache. Gezählt werden blockierte und umgeleitete Anfragen. Der Cache gilt höchstens 24 h, danach werden frische Listen im Hintergrund geladen und die Engine getauscht (alte Listen ließen YouTube-Videos nach Klick erst nach Neuladen starten).
+- **YouTube-Sicherheitsnetz** (`tab-preload.js`): steht das Hauptvideo 7 s nach `yt-navigate-finish` noch bei 0, lädt die Seite einmal neu (pro Video einmal, `sessionStorage dw_ytkick`).
+- **Verlauf:** `onTabState` trägt jede von Main gemeldete Adresse über `t.histUrl` ein (früher über `prevUrl`, dadurch landeten eingetippte Adressen nie im Verlauf).
 - **Sonstiges:** Rechtsklick-Menü (`main/contextmenu.js`), Downloads, Suchen auf der Seite, Zoom, Tabs wiederherstellen, Taschenrechner (`Strg+Umschalt+R`, auch direkt in der Adressleiste).
 - Daten liegen in `%APPDATA%\dulidan-web` (`vault.json`, `wallet.json`, localStorage der Oberfläche).
 
@@ -363,7 +376,7 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
   - Akzent: 6 Presets plus „eigene Farbe“ über den Spektrum-Regler (`SpectrumBar` in `Panels.kt`). `Dw.apply(key, custom)` leitet die drei Töne ab wie der Desktop.
   - **Widget-Farbe:** „Wie App“, ein Akzent oder eigene Farbe. `SearchWidget` zeichnet Rand, Mikro- und Rechner-Knopf als Bitmap in dieser Farbe, weil sich Verläufe in RemoteViews nicht umfärben lassen.
   - Bei jedem Farbwechsel ruft die App `SearchWidget.refresh()`.
-- **Auf Android fehlen noch:** Disko-Modus, Musik-Analyse, Passwörter/Autofill. Vorher fragen. Maps und Übersetzer sind drin.
+- **Auf Android fehlen noch:** Disko-Modus, Musik-Analyse, Passwörter/Autofill, die Designs. Vorher fragen. Maps, Übersetzer, Konto + Sync und Lesezeichen sind drin.
 
 ---
 
@@ -410,6 +423,8 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
   - `bgmusic.js`: Hintergrundmusik je Design (Startseite an, Webseite aus, Schalter, Wechsel Japan/Russland/Dulidan)
   - `kazakh.js`: Design Қазақстан (Hellblau/Gold, Sonne, Steppe, Ornament, Texte, Logo mit Adler, Wechsel)
   - `russia.js`: Design Россия (Farben, Kuppeln, Schnee, Texte, Logo, Wechsel Japan → Russland → Dulidan)
+  - `account.js`: Dulidan-Konto (registrieren, Server sieht nur Datensalat, zweites Gerät liest/schreibt, Löschen beidseitig, Design kommt an, Abmelden, falsches Passwort), braucht `node tests/fixtures/supabase-mock.js`
+  - `mobileaccount.js`: Konto-Seite im Handy-Format
   - `watch.js`: Seiten-Wächter (markieren, Änderung, Vorher/Nachher, Gesehen)
   - `snip.js`: Snipping-Tool (Bereich, Werkzeuge, Speichern, Kopieren, ganze Seite über `fixtures/site/long.html`)
   - `mobileanswers.js`: Sofort-Antworten im Handy-Format
@@ -503,7 +518,9 @@ Der Nutzer findet die Idee „geil“: ein Modus **ohne Video**, nur Motion-Art-
 - Android-Secrets einrichten lassen (siehe 2.), danach ein letztes Mal neu installieren.
 - Offene Frage Passwörter: nur einfüllen statt automatisch anmelden?
 - Weitere Ideen, die schon vorgeschlagen wurden und noch nicht entschieden sind:
-  - Sync zwischen PC und Handy (Ende-zu-Ende verschlüsselt)
+  - ~~Sync zwischen PC und Handy~~ → erledigt (3.10)
+  - **Multiplayer „Zusammen surfen“** (Nutzer-Idee, noch nicht entschieden): über Supabase Realtime (Broadcast + Presence), Einladen per Code, Video synchron (Play/Pause/Spulen), Mauszeiger/Scroll/Markierungen der anderen, mehrere Tabs. Jeder lädt die Seite selbst (kein Bildschirm-Teilen).
+  - **Zeitreise für Webseiten** (Nutzer-Idee): eigene Besuche als Schnappschüsse mit Zeitstrahl, fremde Stände über das Internet Archive (Wayback/CDX), Text-Vergleich. „In die Zukunft“ nur für einzelne Seiten.
   - Passwörter und Autofill fürs Handy (mit Fingerabdruck)
   - Ergebnisseite: Wetter-Karte, Währungs- und Einheiten-Umrechner, Live-Vorschläge
   - Lesemodus, Inkognito-Tabs

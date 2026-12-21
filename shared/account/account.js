@@ -6,7 +6,9 @@ const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 async function api(op, body) {
-  const r = await fetch('/api/account?op=' + op, { method: body ? 'POST' : 'GET', headers: { 'x-dw': '1', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  /* Daten als Parameter statt POST-Inhalt: die Android-WebView reicht POST-Inhalte nicht an die App weiter.
+     Die Anfrage verlässt nie das Gerät (PC: eigenes Protokoll, Android: abgefangen). */
+  const r = await fetch('/api/account?op=' + op + (body ? '&b=' + encodeURIComponent(JSON.stringify(body)) : ''), { headers: { 'x-dw': '1' }, cache: 'no-store' });
   return r.json();
 }
 let toastT = 0;
@@ -20,6 +22,7 @@ size(); addEventListener('resize', size);
 for (let i = 0; i < 160; i++) stars.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.4 + .2, p: Math.random() * 6.3 });
 function setNodes(n) {
   /* Mitte = Konto, außen = Geräte */
+  if (!n) { nodes = []; return; }
   const out = [{ k: 'core' }];
   for (let i = 0; i < n; i++) out.push({ k: i === 0 ? 'self' : 'dev', a: i / Math.max(1, n) * Math.PI * 2 - Math.PI / 2 });
   nodes = out;

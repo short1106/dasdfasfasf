@@ -153,6 +153,10 @@ Rechnen geht direkt in der Leiste. Bei `200*15%` steht als erster Vorschlag `= 3
 
 ## Was drin ist
 
+- **Dulidan-Konto (PC und Handy):** Rechts oben in der Leiste (am Handy im Menü „☁ Konto“) meldest du dich an oder registrierst dich. Danach sind Lesezeichen, Verlauf, Einstellungen und Design auf allen Geräten gleich, und du siehst die offenen Tabs deiner anderen Geräte (auch in der Palette: „Tab von …“).
+  - **Ende-zu-Ende verschlüsselt:** Aus deinem Passwort entsteht auf dem Gerät der Schlüssel. Der Server (Supabase) sieht nur Datensalat, nicht einmal dein echtes Passwort. Deshalb gilt: Passwort vergessen heißt, die synchronisierten Daten sind weg.
+  - Das Konto ist für alle Dulidan-Apps gedacht. Die Datenbank (`supabase/schema.sql`) hat dafür schon Platz.
+  - Am Handy gibt es jetzt auch Lesezeichen (Menü „★ Lesezeichen“).
 - **Start-Erlebnis:** Boot-Sequenz im Terminal-Look, ein WebGL-Partikel-D mit eigenem Shader (setzt sich zusammen, weicht der Maus aus, zerfällt bei Klick in Schockwellen), ein Nebel-Shader, der auf die Maus reagiert, eine Live-Uhr, Wetter als HUD und das Slogan-Band.
 - **Suchleiste:** pulsierender Glow, ein Energiestrahl, der beim Tippen um die Leiste rast, Live-Vorschläge mit Stagger und Feder-Highlight, eine Schockwelle beim Absenden und ein leuchtender Ladebalken.
 - **Animationen:** Custom Cursor (Ring und Punkt, rastet auf Buttons ein, zeigt Labels), magnetische Buttons, Ripple, Mikro-Bounce, Icon-Rotation, Tilt und Spotlight auf Karten. Tabs wachsen elastisch ein, zerfallen beim Schließen in Partikel und lassen sich mit physikalischem Gefühl ziehen. Der aktive Tab hat einen wandernden Glow. Seitenwechsel laufen mit Logo-Wipe, Panels gleiten mit Blur, Skalierung und Stagger ein, und das Fenster schließt mit einem CRT-Effekt.

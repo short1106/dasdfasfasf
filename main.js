@@ -124,7 +124,7 @@ function serveApp(ses) {
     if (u.pathname === '/api/account') {
       if (req.headers.get('x-dw') !== '1') return new Response('Forbidden', { status: 403 });
       let body = {};
-      if (req.method === 'POST') { try { body = JSON.parse(await req.text()) || {}; } catch {} }
+      try { body = JSON.parse(u.searchParams.get('b') || '{}') || {}; } catch {}
       return Response.json(await account.api(String(u.searchParams.get('op') || 'state'), body));
     }
     const pre = Object.keys(VENDOR).find(p => u.pathname.startsWith(p));
