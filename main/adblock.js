@@ -19,20 +19,31 @@ let onBlocked = () => {}, onState = () => {};
 
 const fetchList = (url, opts = {}) => net.fetch(url, { ...opts, signal: AbortSignal.timeout(20000) });
 
+/* Listen höchstens einen Tag alt: sonst stören veraltete Filter Seiten, die sich oft ändern
+   (YouTube: Video startet nach Klick erst nach Neuladen). Der Cache gilt nur als schneller Start. */
+const MAX_AGE = 24 * 3600 * 1000;
+const cacheFile = () => path.join(app.getPath('userData'), 'adblock-engine.bin');
+function wireEngine(b) {
+  /* Umleitungen auf harmlose Ersatz-Skripte (z. B. gpt.js) zählen ebenfalls als geblockt */
+  const hit = req => onBlocked(req.tabId, req.url);
+  b.on('request-blocked', hit);
+  b.on('request-redirected', hit);
+  return b;
+}
+async function build(fresh) {
+  const { ElectronBlocker } = require('@ghostery/adblocker-electron');
+  if (fresh) return ElectronBlocker.fromPrebuiltAdsAndTracking(fetchList).then(async b => { try { await fs.promises.writeFile(cacheFile(), b.serialize()); } catch {} return b; });
+  return ElectronBlocker.fromPrebuiltAdsAndTracking(fetchList, { path: cacheFile(), read: fs.promises.readFile, write: fs.promises.writeFile });
+}
 function load() {
   if (blocker) return Promise.resolve(blocker);
   if (loading) return loading;
   state = 'lädt'; onState(state);
   loading = (async () => {
-    const { ElectronBlocker } = require('@ghostery/adblocker-electron');
-    const cache = path.join(app.getPath('userData'), 'adblock-engine.bin');
-    blocker = await ElectronBlocker.fromPrebuiltAdsAndTracking(fetchList, {
-      path: cache, read: fs.promises.readFile, write: fs.promises.writeFile
-    });
-    /* Umleitungen auf harmlose Ersatz-Skripte (z. B. gpt.js) zählen ebenfalls als geblockt */
-    const hit = req => onBlocked(req.tabId, req.url);
-    blocker.on('request-blocked', hit);
-    blocker.on('request-redirected', hit);
+    let age = Infinity;
+    try { age = Date.now() - fs.statSync(cacheFile()).mtimeMs; } catch {}
+    blocker = wireEngine(await build(false));
+    if (age > MAX_AGE) setTimeout(refresh, 5000);
     return blocker;
   })().catch(e => {
     console.warn('Werbeblocker: Listen nicht verfügbar', e && e.message);
@@ -42,6 +53,23 @@ function load() {
   }).finally(() => { loading = null; });
   return loading;
 }
+/* Frische Listen im Hintergrund laden und die laufende Engine tauschen */
+let refreshing = false;
+async function refresh() {
+  if (refreshing) return;
+  refreshing = true;
+  try {
+    const nb = wireEngine(await build(true));
+    const old = blocker;
+    const on = enabled && old && old.isBlockingEnabled(primary);
+    if (on) old.disableBlockingInSession(primary);
+    blocker = nb;
+    if (on) nb.enableBlockingInSession(primary);
+    if (enabled) for (const ses of extras) { hookExtra(ses, false); hookExtra(ses, true); }
+  } catch (e) { console.warn('Werbeblocker: Aktualisierung fehlgeschlagen', e && e.message); }
+  refreshing = false;
+}
+setInterval(() => { if (blocker) refresh(); }, MAX_AGE).unref?.();
 
 async function setEnabled(on) {
   enabled = !!on;

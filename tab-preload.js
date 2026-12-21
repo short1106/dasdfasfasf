@@ -192,6 +192,34 @@ function trackInfo() {
   const m = pickMedia();
   return { title: (md && md.title) || document.title || '', artist: (md && md.artist) || '', duration: m && isFinite(m.duration) ? m.duration : 0 };
 }
+/* ===== YouTube-Sicherheitsnetz: Video startet nach Klick nicht (nur Neuladen half) =====
+   YouTube wechselt Videos ohne Neuladen. Steht das Hauptvideo 7 s nach dem Wechsel noch bei 0 und
+   lädt nichts, laden wir die Seite einmal selbst neu (pro Video höchstens einmal, gemerkt in sessionStorage). */
+if (/(^|\.)youtube\.com$/.test(location.hostname)) {
+  let ytT = 0, ytNav = 0, ytAct = 0;
+  const act = () => { ytAct = Date.now(); };
+  for (const ev of ['loadeddata', 'playing', 'timeupdate']) addEventListener(ev, e => { if (e.target instanceof HTMLMediaElement && e.target.currentTime > 0.1) act(); }, true);
+  const check = id => {
+    if (ytId() !== id || document.hidden || ytAct > ytNav) return;
+    const v = document.querySelector('#movie_player video') || document.querySelector('video');
+    if (v && (v.currentTime > 0.1 || v.ended || (v.paused && v.readyState >= 2))) return;
+    let done = [];
+    try { done = JSON.parse(sessionStorage.getItem('dw_ytkick') || '[]'); } catch {}
+    if (done.includes(id)) return;
+    try { sessionStorage.setItem('dw_ytkick', JSON.stringify(done.concat(id).slice(-30))); } catch {}
+    location.reload();
+  };
+  const onNav = () => {
+    clearTimeout(ytT);
+    const id = ytId();
+    if (!id) return;
+    ytNav = Date.now();
+    ytT = setTimeout(() => check(id), 7000);
+  };
+  document.addEventListener('yt-navigate-finish', onNav);
+  addEventListener('popstate', onNav);
+}
+
 /* ===== YouTube: Untertitel des Videos selbst – exakt auf genau dieses Video getimt (Intro inklusive) ===== */
 const ytId = () => (/(^|\.)youtube\.com$/.test(location.hostname) && location.pathname === '/watch' ? new URLSearchParams(location.search).get('v') : null);
 /* JSON-Array hinter einem Schlüssel aus dem Seiten-HTML schneiden (Klammern zählen, Strings beachten) */
