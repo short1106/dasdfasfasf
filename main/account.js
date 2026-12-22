@@ -7,7 +7,9 @@
      encKey = master[0..32], idKey = master[32..64]
      id     = hex(HMAC-SHA256(idKey, kind+":"+schlüssel))[0..32]
      data   = base64(iv(12) | AES-256-GCM(encKey, iv, JSON, aad=kind) | tag(16))
-   Der Server sieht also nie das echte Passwort, keine Adressen, Titel oder Einstellungen. */
+   E-Mail und Passwort werden vorher in Unicode-NFC gebracht (Umlaute sehen auf jedem Gerät gleich aus), die E-Mail zusätzlich trim + klein.
+   Der Server sieht also nie das echte Passwort, keine Adressen, Titel oder Einstellungen.
+   Dasselbe Konto gilt für alle Dulidan-Apps: Protokoll und Baustein in supabase/KONTO.md bzw. supabase/dulidan-konto.js. */
 
 const { app, net, safeStorage } = require('electron');
 const crypto = require('node:crypto');
@@ -30,9 +32,10 @@ function config() {
 }
 
 /* ===== Krypto ===== */
-const norm = e => String(e || '').trim().toLowerCase();
+const norm = e => String(e || '').normalize('NFC').trim().toLowerCase();
+const normPw = p => String(p || '').normalize('NFC');
 function deriveKeys(email, pw) {
-  const e = norm(email);
+  const e = norm(email); pw = normPw(pw);
   const authPw = crypto.pbkdf2Sync(pw, 'dulidan-auth:' + e, ITER, 32, 'sha256').toString('hex');
   const m = crypto.pbkdf2Sync(pw, 'dulidan-sync:' + e, ITER, 64, 'sha256');
   return { authPw, enc: m.subarray(0, 32).toString('base64'), idk: m.subarray(32).toString('base64') };
@@ -98,7 +101,10 @@ function setSecret(v) { SEC = v; S.secret = v ? protect(v) : null; save(); }
 async function http(method, p, { body, token, prefer } = {}) {
   const c = config();
   if (!c) throw new Error('Kein Server eingerichtet');
-  const headers = { apikey: c.key, 'content-type': 'application/json', authorization: 'Bearer ' + (token || c.key) };
+  /* Neue Schlüssel (sb_publishable_…) sind kein JWT und gehören nur in apikey; alte anon-Schlüssel (eyJ…) gehen auch als Bearer */
+  const headers = { apikey: c.key, 'content-type': 'application/json' };
+  const bearer = token || (c.key.startsWith('eyJ') ? c.key : '');
+  if (bearer) headers.authorization = 'Bearer ' + bearer;
   if (prefer) headers.prefer = prefer;
   let r;
   try {

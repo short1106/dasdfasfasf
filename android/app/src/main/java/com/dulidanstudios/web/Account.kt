@@ -56,9 +56,10 @@ object AccountCrypto {
         }
         return out
     }
-    fun norm(e: String) = e.trim().lowercase()
-    fun deriveKeys(email: String, pw: String): Keys {
-        val e = norm(email)
+    /* NFC wie am PC: ein „ä“ ist auf jedem Gerät dasselbe Zeichen, sonst passt das Passwort woanders nicht */
+    fun norm(e: String) = java.text.Normalizer.normalize(e, java.text.Normalizer.Form.NFC).trim().lowercase()
+    fun deriveKeys(email: String, rawPw: String): Keys {
+        val e = norm(email); val pw = java.text.Normalizer.normalize(rawPw, java.text.Normalizer.Form.NFC)
         val auth = hex(pbkdf2(pw, "dulidan-auth:$e", ITER, 32))
         val m = pbkdf2(pw, "dulidan-sync:$e", ITER, 64)
         return Keys(auth, m.copyOfRange(0, 32), m.copyOfRange(32, 64))
@@ -166,7 +167,10 @@ object Account {
         val c = try { URL(base + path).openConnection() as HttpURLConnection } catch (e: Exception) { throw HttpErr(0, "Server nicht erreichbar") }
         try {
             c.requestMethod = method; c.connectTimeout = 12000; c.readTimeout = 20000
-            c.setRequestProperty("apikey", key); c.setRequestProperty("Authorization", "Bearer " + (token ?: key)); c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("apikey", key)
+            /* Neue Schlüssel (sb_publishable_…) sind kein JWT und gehören nur in apikey */
+            (token ?: key.takeIf { it.startsWith("eyJ") })?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+            c.setRequestProperty("Content-Type", "application/json")
             prefer?.let { c.setRequestProperty("Prefer", it) }
             if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray()) } }
             val code = c.responseCode

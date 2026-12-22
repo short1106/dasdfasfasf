@@ -26,6 +26,8 @@ http.createServer((req, res) => {
     if (!req.headers.apikey) return send(res, 401, { message: 'No API key found in request' });
     let j = null; try { j = body ? JSON.parse(body) : null; } catch {}
     const bearer = String(req.headers.authorization || '').replace(/^Bearer /, '');
+    /* Wie Supabase mit neuen Schlüsseln: sb_publishable_… ist kein JWT und darf nicht als Bearer kommen */
+    if (/^sb_/.test(bearer)) return send(res, 401, { message: 'Invalid JWT: unable to parse or verify signature' });
     const uid = tokens.get(bearer);
 
     if (u.pathname === '/auth/v1/signup' && req.method === 'POST') {
