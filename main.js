@@ -17,6 +17,7 @@ const goals = require('./main/goals.js');
 const watcher = require('./main/watcher.js');
 const account = require('./main/account.js');
 const timetravel = require('./main/timetravel.js');
+const together = require('./main/together.js');
 const { pageMenu } = require('./main/contextmenu.js');
 
 const ROOT = __dirname;
@@ -212,7 +213,7 @@ function tabState(t) {
 }
 
 function wire(t, wc) {
-  const push = () => { if (!wc.isDestroyed()) ui('tab', tabState(t)); };
+  const push = () => { if (!wc.isDestroyed()) ui('tab', tabState(t)); if (t.id === activeId) together.refresh(); };
   wc.on('page-title-updated', push);
   wc.on('did-start-loading', push);
   wc.on('did-stop-loading', push);
@@ -240,7 +241,7 @@ function wire(t, wc) {
       ui('nav-start', { id: t.id, url: d.url });
     }
   });
-  wc.on('dom-ready', () => ui('dom-ready', { id: t.id }));
+  wc.on('dom-ready', () => { ui('dom-ready', { id: t.id }); if (t.id === activeId) together.refresh(); });
   wc.on('did-fail-load', (_, code, desc, url, isMain) => {
     if (!isMain || code === -3) return;
     t.failedUrl = url;
@@ -466,6 +467,7 @@ async function showView(id, mode, focus, accent) {
   }
   viewVisible = true;
   layout();
+  together.refresh();
   if (focus) t.view.webContents.focus();
   return true;
 }
@@ -743,6 +745,7 @@ function ipc() {
   h('account:local', (kind, payload) => account.setLocal(String(kind), payload));
   h('account:state', () => account.state());
   h('account:sync', () => account.syncNow());
+  h('together', (op, arg) => together.api(String(op), arg));
   h('update:state', () => ({ ...updater.current(), current: app.getVersion() }));
   h('update:install', () => updater.install());
   h('disco:start', id => discoStart(Number(id)));
@@ -906,6 +909,7 @@ app.whenReady().then(() => {
   lyrics.initSync(app.getPath('userData'));
   timetravel.init(app.getPath('userData'));
   account.init({ userData: app.getPath('userData'), emit: (type, d) => ui(type, type === 'open-tab' ? d : { d }) });
+  together.init({ emit: d => ui('together', { d }), account: () => account.state(), active: () => tabs.get(activeId), go: url => ui('together-go', { url }) });
   goals.init(app.getPath('userData'), url => net.fetch(process.env.DW_PROXY_BASE ? process.env.DW_PROXY_BASE + '/' + url.replace(/^https:\/\//, '') : url, { signal: AbortSignal.timeout(10000) }), celebrateGoal);
   translateModels.init(app.getPath('userData'), url => proxySession().fetch(url, { signal: AbortSignal.timeout(180000) }));
   ipc();
@@ -948,4 +952,5 @@ function prepareWebSession(ses) {
   wireDownloads(ses);
 }
 
+app.on('before-quit', () => together.quit());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

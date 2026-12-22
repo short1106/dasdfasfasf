@@ -25,6 +25,7 @@ import { createOverview } from './overview.js';
 import { musicState, apply as applyMusic, trackName } from './bgmusic.js';
 import { groups, ensureGroup, layoutGroups, chipBurst, tabMenu, PRESETS } from './groups.js';
 import { initAccount, syncTabs, accountCommands, ACCOUNT_PAGE } from './accountsync.js';
+import { initTogether, togetherCommands } from './together.js';
 
 const body = document.body, homeEl = $('#home');
 const omniInput = $('#omniInput'), bigInput = $('#bigInput'), omniForm = $('#omni'), bigForm = $('#bigbar');
@@ -612,7 +613,8 @@ const COMMANDS = () => [
   { icon: 'power', name: 'Boot-Sequenz abspielen', run: replayBoot },
   { icon: 'trash', name: 'Verlauf löschen', run: () => { clearHistory(); toast('Verlauf gelöscht'); } },
   { icon: 'power', name: 'Dulidan Web beenden', run: quit },
-  ...accountCommands()
+  ...accountCommands(),
+  ...togetherCommands()
 ];
 function setAnim(v) { setSetting('anim', v); toast('Animationen: ' + v.toUpperCase()); }
 function nextAccent() {
@@ -908,6 +910,7 @@ async function start() {
   initWallet();
   initCalc();
   initPanels({ newTab: () => newTab(), group: () => openGroupMenu(active), incognito: () => ACTIONS.incognito(), snip: () => ACTIONS.snip(), watch: () => ACTIONS.watch(), overview: () => ov.open(), passwords: () => ACTIONS.passwords(), wallet: () => ACTIONS.wallet(), calc: () => ACTIONS.calc(), translate: () => ACTIONS.translate(), maps: () => ACTIONS.maps(), palette: q => pal.open(q), downloads: ACTIONS.downloads, settings: ACTIONS.settings, replayBoot, autostart: async on => { const r = await api.autostart.set(on); if (r && r.ok === false) toast(r.msg); else toast(on ? 'Dulidan Web startet jetzt mit Windows' : 'Autostart aus'); }, clearHistory: () => { clearHistory(); toast('Verlauf gelöscht'); }, quit, toast });
+  initTogether({ go: url => (active && !active.incognito ? go(active, url) : newTab(url)), account: () => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) activate(ex); else newTab(ACCOUNT_PAGE); }, toast });
   initAccount({ open: url => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) activate(ex); else newTab(url); }, newTab: url => newTab(url), toast });
   pal.initPalette({
     tabs: () => strip.ids().map(id => tabs.get(id)).filter(Boolean).map(t => Object.assign(t, { active: t === active })),

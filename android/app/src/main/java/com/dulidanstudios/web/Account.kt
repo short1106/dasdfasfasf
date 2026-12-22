@@ -375,6 +375,12 @@ object Account {
             .put("counts", JSONObject().put("bm", marks.size).put("hist", store.visits().size))
             .put("devices", devs).put("bookmarks", bms)
     }
+    /* Für „Zusammen surfen“: wer bin ich (Geräte-ID als Raum-Schlüssel, Name aus dem Konto) und welcher Server */
+    fun me(): JSONObject {
+        val u = user()
+        return JSONObject().put("signedIn", u != null).put("key", deviceId).put("name", u?.optString("name") ?: "").put("role", u?.optString("role") ?: "")
+    }
+    fun serverConfig(): JSONObject = config()?.let { (u, k) -> JSONObject().put("url", u).put("key", k) } ?: JSONObject()
     fun signedIn() = ::ctx.isInitialized && user() != null
     fun initial(): String = user()?.optString("name")?.take(1)?.uppercase() ?: ""
 

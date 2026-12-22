@@ -3,6 +3,7 @@ package com.dulidanstudios.web
 /* Dulidan Web Android · Hauptaktivität
    Aufbau: Ebenen · Tabs/WebViews · Navigation mit Partikel-Morph · Startseite (Brücke) · Leiste/Vorschläge · Tab-Übersicht · Menü · System */
 
+import org.json.JSONObject
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
@@ -99,6 +100,7 @@ class MainActivity : Activity() {
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private var suggestSeq = 0
     private var timeLayer: WebView? = null
+    private var tgLayer: WebView? = null
 
     /* ===================== Aufbau ===================== */
     @SuppressLint("SetJavaScriptEnabled")
@@ -260,6 +262,7 @@ class MainActivity : Activity() {
         bar.tabs.count = tabs.size
         homeJs("dwTabs(${tabs.size})")
         saveSession()
+        tgArm()
     }
 
     private fun closeTab(t: Tab, fromSwitcher: Boolean = false) {
@@ -371,11 +374,11 @@ class MainActivity : Activity() {
             t.url = url; t.title = v.title ?: t.title; t.progress = 100
             store.addHistory(url, t.title)
             scheduleRecord(t, url)
-            if (t == active) updateBar()
+            if (t == active) { updateBar(); tgArm() }
             morphReady(t)
             saveSession()
         }
-        override fun doUpdateVisitedHistory(v: WebView, url: String, reload: Boolean) { t.url = url; if (t == active) updateBar() }
+        override fun doUpdateVisitedHistory(v: WebView, url: String, reload: Boolean) { t.url = url; if (t == active) { updateBar(); tgArm() } }
         override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
             SearchProxy.handle(this@MainActivity, r)?.let { return it }
             if (!adblockOn || r.isForMainFrame || !AdBlock.blocked(r.url.host)) return null
@@ -672,6 +675,7 @@ class MainActivity : Activity() {
             "translate" -> go(SearchProxy.TRANSLATE)
             "account" -> go(SearchProxy.ACCOUNT)
             "time" -> openTime()
+            "together" -> openTogether()
             "bookmark" -> if (t != null && !t.home && t.url.startsWith("http")) { Haptic.play("fire"); toast(if (store.toggleBookmark(t.url, t.title)) "★ Lesezeichen gesetzt" else "Lesezeichen entfernt") } else toast("Erst eine Seite öffnen")
             "widget" -> if (!SearchWidget.pin(this)) toast("Startbildschirm lange drücken → Widgets → Dulidan Suche")
             "fwd" -> t?.web?.let { if (it.canGoForward()) it.goForward() }
@@ -783,6 +787,107 @@ class MainActivity : Activity() {
         TimeTravel.session = null
     }
 
+    /* ===================== Zusammen surfen ===================== */
+    /* Eigene Ebene (shared/together/) hält den Raum über Supabase Realtime, auch unsichtbar. Der aktive Tab bekommt
+       together/agent.js (Zeiger, Video, Scroll); was er meldet, holt die App alle 100 ms ab und reicht es an die Ebene. */
+    private val tgAgent by lazy { try { assets.open("together/agent.js").bufferedReader().use { it.readText() } } catch (_: Exception) { "" } }
+    private val tgPoll = object : Runnable {
+        override fun run() {
+            if (!Together.inRoom) return
+            val w = active?.takeIf { !it.home }?.web
+            w?.evaluateJavascript("window.__dwT?__dwT.drain():''") { res ->
+                if (res != null && res.length > 2 && res != "null") tgLayer?.evaluateJavascript("window.dwFromTab&&dwFromTab($res)", null)
+            }
+            ui.postDelayed(this, 100)
+        }
+    }
+    private fun openTogether() {
+        hideKeyboard()
+        val v = tgLayer ?: makeTogether()
+        v.visibility = View.VISIBLE
+        v.alpha = 0f; v.translationY = 60f
+        v.animate().alpha(1f).translationY(0f).setDuration(380).setInterpolator(Spring(7f, 9f)).start()
+        v.evaluateJavascript("window.dwShow&&dwShow()", null)
+        Haptic.play("fire")
+    }
+    private fun hideTogether() {
+        val v = tgLayer ?: return
+        if (!Together.inRoom) { tgLayer = null; root.removeView(v); v.destroy(); return }
+        v.visibility = View.GONE
+    }
+    /* Aktuellen Tab an den Raum melden und den Agenten einsetzen (idempotent) */
+    private fun tgArm() {
+        if (!Together.inRoom) return
+        val t = active
+        val web = t?.web
+        val real = t != null && !t.home && web != null && t.url.startsWith("http")
+        val info = JSONObject().put("url", if (real) t!!.url else "").put("title", if (real) t!!.title else "")
+        tgLayer?.evaluateJavascript("window.dwTab&&dwTab($info)", null)
+        if (real && tgAgent.isNotEmpty()) {
+            web!!.settings.mediaPlaybackRequiresUserGesture = false
+            web.evaluateJavascript("$tgAgent\n;window.__dwT&&__dwT.start();0", null)
+        }
+    }
+    inner class TgBridge {
+        @JavascriptInterface fun me(): String = Account.me().toString()
+        @JavascriptInterface fun config(): String = Account.serverConfig().toString()
+        @JavascriptInterface fun toTab(json: String) {
+            if (!json.startsWith("[")) return
+            ui.post { active?.takeIf { !it.home }?.web?.evaluateJavascript("window.__dwT&&__dwT.apply($json)", null) }
+        }
+        @JavascriptInterface fun state(json: String) {
+            val o = try { JSONObject(json) } catch (_: Exception) { return }
+            ui.post {
+                val was = Together.inRoom
+                Together.inRoom = o.optString("code").isNotEmpty() || o.optBoolean("live")
+                if (Together.inRoom && !was) { ui.removeCallbacks(tgPoll); ui.post(tgPoll); tgArm() }
+                if (!Together.inRoom && was) {
+                    ui.removeCallbacks(tgPoll)
+                    active?.web?.evaluateJavascript("window.__dwT&&__dwT.stop()", null)
+                }
+            }
+        }
+        @JavascriptInterface fun nav(url: String) {
+            if (!url.startsWith("https://") && !url.startsWith("http://")) return
+            ui.post { val t = active; if (t != null) navigate(t, url) else newTab(url) }
+        }
+        @JavascriptInterface fun hide() { ui.post { hideTogether() } }
+        @JavascriptInterface fun haptic() { ui.post { Haptic.play("tap") } }
+        @JavascriptInterface fun toast(msg: String) { ui.post { toast(msg.take(80)) } }
+        @JavascriptInterface fun openAccount() { ui.post { hideTogether(); active?.let { navigate(it, SearchProxy.ACCOUNT) } ?: newTab(SearchProxy.ACCOUNT) } }
+    }
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    private fun makeTogether(): WebView {
+        val v = WebView(this)
+        v.setBackgroundColor(Dw.BG)
+        v.settings.javaScriptEnabled = true
+        v.isVerticalScrollBarEnabled = false; v.overScrollMode = View.OVER_SCROLL_NEVER
+        v.addJavascriptInterface(TgBridge(), "DwT")       /* nur in dieser Ebene, nie in Tabs */
+        v.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, r: WebResourceRequest) = true
+            /* Nur eigene Dateien; der Realtime-WebSocket läuft daran vorbei direkt zum Konto-Server */
+            override fun shouldInterceptRequest(view: WebView, r: WebResourceRequest): WebResourceResponse? {
+                val u = r.url
+                val empty = WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                if (u.scheme != "https" || u.host != SearchProxy.HOST) return empty
+                val file = (u.path ?: "/").removePrefix("/")
+                if (file.contains("..") || !(file.startsWith("together/") || file.startsWith("search/fonts/"))) return empty
+                val type = when (file.substringAfterLast('.')) { "html" -> "text/html"; "css" -> "text/css"; "js" -> "text/javascript"; "woff2" -> "font/woff2"; else -> "application/octet-stream" }
+                return try { WebResourceResponse(type, if (type.startsWith("text/")) "utf-8" else null, assets.open(file)) } catch (_: Exception) { empty }
+            }
+            override fun onRenderProcessGone(view: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean {
+                tgLayer = null; root.removeView(view); view.destroy()
+                Together.inRoom = false; ui.removeCallbacks(tgPoll)
+                toast("Zusammen surfen wurde beendet"); return true
+            }
+        }
+        val d = resources.displayMetrics.density
+        v.loadUrl("https://${SearchProxy.HOST}/together/index.html?top=${(insetTop / d).toInt()}&bot=${(insetBottom / d).toInt()}&anim=${Dw.anim}")
+        root.addView(v, root.indexOfChild(topFx), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        tgLayer = v
+        return v
+    }
+
     /* ===================== Updates ===================== */
     private fun onUpdate(s: Updater.State) {
         when (s) {
@@ -848,6 +953,7 @@ class MainActivity : Activity() {
         when {
             fullView != null -> (active?.web?.webChromeClient as? ChromeClient)?.onHideCustomView()
             timeLayer != null -> timeLayer?.evaluateJavascript("window.dwBack?dwBack():0", null)
+            tgLayer?.visibility == View.VISIBLE -> hideTogether()
             menu.open -> menu.hide()
             calc.open -> calc.hide()
             switcher.visibility == View.VISIBLE -> switcher.hide()
@@ -867,7 +973,7 @@ class MainActivity : Activity() {
         /* Beim Zurückkommen (z. B. nach dem Erlauben) wieder nach Updates schauen; intern höchstens alle 3 h */
         if (::updater.isInitialized) ui.postDelayed({ updater.check() }, 2500)
     }
-    override fun onDestroy() { timeLayer?.destroy(); for (t in tabs) t.web?.destroy(); home.destroy(); super.onDestroy() }
+    override fun onDestroy() { ui.removeCallbacks(tgPoll); tgLayer?.destroy(); timeLayer?.destroy(); for (t in tabs) t.web?.destroy(); home.destroy(); super.onDestroy() }
 
     private var geoPending: Pair<String, GeolocationPermissions.Callback>? = null
     override fun onRequestPermissionsResult(req: Int, perms: Array<out String>, res: IntArray) {
