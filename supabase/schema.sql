@@ -89,6 +89,20 @@ drop trigger if exists dulidan_neues_konto on auth.users;
 create trigger dulidan_neues_konto after insert on auth.users
   for each row execute function public.dulidan_neues_konto();
 
+-- ===== Rollen (dev, admin, tester) – für alle Dulidan-Apps =====
+-- Jedes Konto darf seine eigene Rolle LESEN, aber niemand kann sie über die Apps setzen:
+-- es gibt absichtlich keine Regel für insert/update/delete. Vergeben nur hier im SQL Editor:
+--   insert into public.roles (user_id, role) select id, 'dev' from auth.users where email = 'deine@mail.de'
+--     on conflict (user_id) do update set role = excluded.role;
+create table if not exists public.roles (
+  user_id    uuid primary key references auth.users on delete cascade,
+  role       text not null check (role in ('dev', 'admin', 'tester')),
+  granted_at timestamptz not null default now()
+);
+alter table public.roles enable row level security;
+drop policy if exists "rolle lesen" on public.roles;
+create policy "rolle lesen" on public.roles for select using (auth.uid() = user_id);
+
 -- ===== Vorlage für eigene Tabellen einer App (Beispiel: Dulidan Music) =====
 -- Jede neue Tabelle MUSS Zeilen-Sicherheit haben, sonst kann jeder mit dem öffentlichen Schlüssel alles lesen.
 -- Zum Benutzen: Kommentarzeichen entfernen, Namen anpassen, im SQL Editor ausführen.

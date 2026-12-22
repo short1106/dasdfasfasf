@@ -6,6 +6,7 @@ const users = new Map();      /* email → {id, pw, meta} */
 const tokens = new Map();     /* access/refresh → userId */
 const vault = new Map();      /* userId|app|kind|id → row */
 const profiles = new Map();
+const roles = new Map();      /* userId → dev/admin/tester (in echt nur per SQL-Editor) */
 let tick = 0;
 const srvNow = () => { tick++; const d = new Date(Date.now()); return d.toISOString().replace('Z', String(tick % 1000).padStart(3, '0') + '+00:00'); };
 const cmpSrv = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -22,6 +23,7 @@ http.createServer((req, res) => {
   req.on('data', c => body += c);
   req.on('end', () => {
     const u = new URL(req.url, 'http://x');
+    if (u.pathname === '/__role') { const x = users.get(u.searchParams.get('email')); if (x) roles.set(x.id, u.searchParams.get('role')); return send(res, 200, { ok: !!x }); }
     if (u.pathname === '/__dump') return send(res, 200, { users: [...users.values()].map(x => ({ email: x.email, pw: x.pw })), vault: [...vault.values()], profiles: [...profiles.values()] });
     if (!req.headers.apikey) return send(res, 401, { message: 'No API key found in request' });
     let j = null; try { j = body ? JSON.parse(body) : null; } catch {}
@@ -61,6 +63,8 @@ http.createServer((req, res) => {
       }
       return send(res, 201);
     }
+    if (u.pathname === '/rest/v1/roles' && req.method === 'GET') return send(res, 200, roles.has(uid) ? [{ role: roles.get(uid) }] : []);
+    if (u.pathname === '/rest/v1/roles') return send(res, 403, { code: '42501', message: 'new row violates row-level security policy' });
     if (u.pathname === '/rest/v1/vault' && req.method === 'GET') {
       const app = (u.searchParams.get('app') || 'eq.web').slice(3);
       const gt = u.searchParams.get('srv'), lim = Number(u.searchParams.get('limit') || 1000);

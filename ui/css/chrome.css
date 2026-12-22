@@ -336,5 +336,10 @@ body.inco .inco-hero{display:block;animation:incoIn .9s var(--elastic) both}
 .acc-btn.on .acc-i{display:block}
 .acc-btn.syncing .acc-ring{animation:accSpin .9s linear infinite;background:conic-gradient(from 0deg,transparent 0 40%,var(--pink) 70%,#fff 100%)}
 .acc-btn.err::after{content:'';position:absolute;right:-1px;top:-1px;width:8px;height:8px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 8px #ff4d6d}
+.acc-btn.on[data-role=dev],.acc-btn.on[data-role=admin]{background:conic-gradient(from var(--accA,0deg),#7af3ff,#ff7ae6,#ffe27a,#7af3ff);box-shadow:0 0 16px rgba(122,243,255,.6);animation:accRole 5s linear infinite}
+.acc-btn.on[data-role=dev] .acc-i,.acc-btn.on[data-role=admin] .acc-i{color:#07060b}
+.acc-btn.on[data-role=dev]::before{content:'DEV';position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);padding:0 4px;border-radius:4px;background:#07060b;color:#7af3ff;font:700 7px/10px 'JetBrains Mono',monospace;letter-spacing:.1em;border:1px solid rgba(122,243,255,.6)}
+@property --accA{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes accRole{to{--accA:360deg}}
 @keyframes accSpin{to{transform:rotate(360deg)}}
 html[data-anim=aus] .acc-btn.syncing .acc-ring{animation:none}

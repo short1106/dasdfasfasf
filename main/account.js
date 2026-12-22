@@ -268,6 +268,14 @@ async function pull() {
   if (apply.bm.length || apply.hist.length || apply.set) send('account-apply', apply);
   return n;
 }
+/* Rolle (dev/admin/tester) aus public.roles; setzen geht nur im SQL-Editor, die App liest nur */
+async function loadRole() {
+  try {
+    const r = await authed('GET', '/rest/v1/roles?select=role&limit=1');
+    const role = (Array.isArray(r) && r[0] && r[0].role) || '';
+    if (role !== (S.user.role || '')) { S.user.role = role; save(); }
+  } catch {}   /* Tabelle fehlt noch (altes Schema): einfach ohne Rolle */
+}
 async function syncNow() {
   if (busy) return busy;
   if (!S.user || !config()) return publicState();
@@ -276,6 +284,7 @@ async function syncNow() {
     try {
       await pull();
       await push();
+      await loadRole();
       S.lastSync = Date.now(); lastErr = ''; dirty = false;
     } catch (e) {
       lastErr = e.auth ? lastErr : friendly(e);
@@ -308,7 +317,7 @@ function publicState() {
   return {
     configured: !!c,
     signedIn: !!S.user,
-    user: S.user ? { email: S.user.email, name: S.user.name } : null,
+    user: S.user ? { email: S.user.email, name: S.user.name, role: S.user.role || '' } : null,
     device: { id: S.deviceId, name: S.deviceName, platform: 'windows' },
     lastSync: S.lastSync, syncing: !!busy, error: lastErr,
     counts: { bm: (local.bm || []).length, hist: (local.hist || []).length },

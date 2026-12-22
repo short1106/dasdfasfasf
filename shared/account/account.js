@@ -111,6 +111,11 @@ function render(s) {
   $('#avaI').textContent = (u.name || u.email || '?').trim().charAt(0).toUpperCase();
   $('#meName').textContent = u.name || u.email;
   $('#meMail').textContent = u.email;
+  /* Rolle vom Server (nur im SQL-Editor vergebbar) → Abzeichen und eigener Avatar-Look */
+  const role = u.role || '', rb = $('#meRole');
+  rb.hidden = !role; rb.textContent = { dev: 'DEV', admin: 'ADMIN', tester: 'TESTER' }[role] || '';
+  rb.dataset.r = role;
+  document.body.dataset.role = role;
   document.body.classList.toggle('syncing', !!s.syncing);
   $('#syncDot').className = 'dot' + (s.syncing ? ' busy' : s.error ? ' err' : '');
   $('#syncTxt').textContent = s.syncing ? 'Synchronisiere …' : s.error ? s.error : 'Synchron · ' + ago(s.lastSync);

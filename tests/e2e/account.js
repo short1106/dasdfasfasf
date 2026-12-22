@@ -94,6 +94,15 @@ async function deviceB() {
   await js(`document.getElementById('fPw').value='${PW}'; document.getElementById('authGo').click(); 1`); await wait(4500);
   R.wieder = await js('[!document.getElementById("vMe").hidden, document.getElementById("meName").textContent].join(" · ")');
 
+  /* Rolle: im echten Supabase nur per SQL-Editor; hier über den Nachbau gesetzt → nach Sync Abzeichen + Knopf */
+  await fetch(BASE + '/__role?email=' + encodeURIComponent(EMAIL) + '&role=dev');
+  await js(`document.getElementById('btnSync').click(); 1`); await wait(3500);
+  R.rolle = await js('[document.getElementById("meRole").hidden ? "versteckt" : document.getElementById("meRole").textContent, document.body.dataset.role].join(" · ")');
+  R.rolleKnopf = await page.evaluate(() => document.getElementById('btnAccount').dataset.role + ' · ' + document.getElementById('btnAccount').dataset.cursor);
+  await page.screenshot({ path: 'acc-dev-ui.png', clip: { x: 900, y: 0, width: 380, height: 60 } }).catch(() => {});
+  const png = await app.evaluate(async ({ BrowserWindow }) => { const v = BrowserWindow.getAllWindows()[0].contentView.children.find(c => c.getVisible()); return v ? (await v.webContents.capturePage()).toPNG().toString('base64') : ''; });
+  if (png) require('fs').writeFileSync('acc-dev-page.png', Buffer.from(png, 'base64'));
+
 
   console.log('Fehler UI:', errs.join(' | ') || 'keine');
   await app.close();

@@ -47,3 +47,11 @@ Wenn der Tresor nicht reicht (z. B. öffentliche Playlists, gemeinsame Projekte)
 
 ## 5. Profil (Tabelle `profiles`)
 `name` und `color` gelten in allen Apps. Lesen/ändern nur das eigene Profil.
+
+## 6. Rollen (Tabelle `roles`)
+`dev`, `admin` oder `tester`. Jede App darf die eigene Rolle lesen (`GET /rest/v1/roles?select=role`), aber keine App kann sie setzen. Vergeben wird nur im Supabase-SQL-Editor:
+```sql
+insert into public.roles (user_id, role) select id, 'dev' from auth.users where email = 'deine@mail.de'
+  on conflict (user_id) do update set role = excluded.role;
+```
+Wichtig für echte Sonderrechte: Was eine Rolle darf, muss die **Datenbank** prüfen (RLS-Regel mit `exists (select 1 from public.roles where user_id = auth.uid() and role = 'dev')`), nicht nur die App. Die App zeigt nur an.

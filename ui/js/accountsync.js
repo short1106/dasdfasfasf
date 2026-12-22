@@ -40,8 +40,9 @@ function paint() {
   b.classList.toggle('on', !!on);
   b.classList.toggle('syncing', !!state.syncing);
   b.classList.toggle('err', !!(on && state.error));
+  b.dataset.role = on ? (state.user.role || '') : '';
   b.querySelector('.acc-i').textContent = on ? (state.user.name || state.user.email || '?').trim().charAt(0).toUpperCase() : '';
-  b.dataset.cursor = on ? ('KONTO · ' + (state.user.name || state.user.email)).toUpperCase() + (state.error ? ' · ' + state.error.toUpperCase() : '') : 'DULIDAN-KONTO · ANMELDEN';
+  b.dataset.cursor = on ? ('KONTO · ' + (state.user.name || state.user.email) + (state.user.role ? ' · ' + state.user.role : '')).toUpperCase() + (state.error ? ' · ' + state.error.toUpperCase() : '') : 'DULIDAN-KONTO · ANMELDEN';
 }
 
 export function initAccount(c) {

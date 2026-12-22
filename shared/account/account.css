@@ -160,3 +160,20 @@ button{font:inherit;color:inherit}
   .top{padding-top:16px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* ===== Rollen-Abzeichen (dev/admin/tester) ===== */
+.role{display:inline-flex;align-items:center;margin-left:12px;padding:3px 10px 3px;border-radius:999px;vertical-align:middle;
+  font:700 12px/1.2 'JetBrains Mono',monospace;letter-spacing:.18em;color:#07060b;position:relative;overflow:hidden;
+  background:linear-gradient(100deg,#7af3ff,#ff7ae6 45%,#ffe27a 70%,#7af3ff);background-size:250% 100%;
+  animation:roleFlow 3s linear infinite,rolePop .8s var(--spring) both;box-shadow:0 0 18px rgba(122,243,255,.5)}
+.role::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.85) 50%,transparent 70%);
+  transform:translateX(-120%);animation:roleShine 2.6s ease-in-out infinite 1s}
+.role[data-r=tester]{background:linear-gradient(100deg,#39e36b,#7af3ff,#39e36b);background-size:250% 100%}
+@keyframes roleFlow{to{background-position:-250% 0}}
+@keyframes rolePop{from{transform:scale(.2) rotate(-12deg);opacity:0}}
+@keyframes roleShine{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+body[data-role=dev] .ava,body[data-role=admin] .ava{background:conic-gradient(from 0deg,#7af3ff,#ff7ae6,#ffe27a,#7af3ff);animation:roleSpin 6s linear infinite}
+body[data-role=dev] .ava b,body[data-role=admin] .ava b{animation:roleSpin 6s linear infinite reverse;color:#07060b;text-shadow:0 0 10px rgba(255,255,255,.8)}
+body[data-role=dev] .ava-ring,body[data-role=admin] .ava-ring{border-color:#7af3ff;box-shadow:0 0 22px rgba(122,243,255,.55)}
+@keyframes roleSpin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.role,.role::after,body[data-role] .ava,body[data-role] .ava b{animation:none}}
