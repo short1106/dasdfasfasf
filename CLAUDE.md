@@ -255,6 +255,12 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
 - Pausen-Erinnerung: Main schickt `powerMonitor.getSystemIdleTime()` (20 s, Test `DW_PET_IDLE_EVERY`); ≥ 5 min untätig = Pause gemacht. Nach `petBreak` Minuten am Stück Blase „20 S PAUSE“ (Countdown) / „SPÄTER“ (15 min).
 - Einstellungen `pet`, `petKind`, `petName`, `petBreak` (`ui/js/petui.js` → IPC `pet`). Test `tests/e2e/petsound.js` (auch Soundpacks).
 
+### 3.16 Wikipedia-Wettrennen (Desktop)
+- `main/race.js` + `ui/js/race.js` + `css/race.css`, Panel `#race`, Palette „Wikipedia-Wettrennen …“, Knopf im Zusammen-Panel. Allein oder für alle im Zusammen-Raum: Host holt `de.wikipedia.org/api/rest_v1/page/random/summary` (Main, `net.fetch`), schickt `start` (Ziel, Startartikel, Startzeit +4 s) als Spiel-Nachricht.
+- **Spiel-Nachrichten** in `room.js`: Broadcast `game` (`hub.game(g)`, < 8 kB) → `onGame({f,n,c}, g)`, unabhängig von der Seite; Android ignoriert sie. `main/together.js` exportiert `game/live/me`, `main.js` verteilt `g.race` an `race.onGame`, `g.kino` an die Oberfläche.
+- **Spur nur in Main:** `will-navigate` = Link-Klick (zählt), `tab:navigate` = eingetippt (geschummelt, wenn ein anderer Artikel), sonst Zurück/Vor; `did-navigate-in-page` = Weiterleitung (gleicher Schritt, echter Titel). Ziel = Titel gleich (ohne `_`, klein). Nachrichten `step/done/quit`.
+- Anzeige: Countdown (`hold('race')`), Renn-Leiste `#raceBar` unter der Toolbar (`body.racing` vergrößert `--chrome-h`), Ergebnis `#raceRes` mit Podest und Klick-Pfaden (Artikel anklickbar). Test `tests/e2e/race.js` (Wikipedia-Nachbau im Test, `DW_WIKI_BASE`), Spiel-Nachricht in `tests/unit/together-room.js`.
+
 ### 3.9 Dulidan Maps `shared/maps/` (Desktop)
 - **Aufruf:** `maps …` in der Adressleiste. Der Shortcut zeigt jetzt auf Dulidan Maps statt Google Maps, ebenso die Startseiten-Karte „Dulidan Maps“, Palette und Menü. Die Adressleiste zeigt „Maps · ort“.
 - **Karte:** MapLibre GL **5.24** (bewusst die 5er-Reihe, Version 6 ist neu). Main liefert sie unter `/vendor/maplibre/` aus.

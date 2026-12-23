@@ -65,6 +65,7 @@ function room() {
     h('div', { class: 'tg-sub mono' }, 'IM RAUM'),
     h('div', { class: 'tg-list', id: 'tgList' }, ...st.members.map(member)),
     others.length ? null : h('p', { class: 'tg-txt dim' }, 'Noch allein. Schick den Code an Freunde: Sie öffnen Dulidan Web, „Zusammen surfen“ → Code eingeben.'),
+    h('button', { class: 'btn ghost fx tg-big', id: 'tgRace', onclick: () => openPanel('race', null) }, '🏁 Wikipedia-Wettrennen starten'),
     h('div', { class: 'tg-sub mono' }, 'REAKTION'),
     h('div', { class: 'tg-rx' }, ...REACTS.map(e => h('button', { class: 'fx', onclick: ev => { api.together('react', e); burst(ev.currentTarget); } }, e))),
     st.tab && st.tab.priv ? h('p', { class: 'tg-txt dim' }, 'Dein aktiver Tab ist inkognito: Die anderen sehen nicht, wo du bist.') : null

@@ -155,6 +155,8 @@
       const mem = members.get(f) || {};
       const n = str(mem.name || p.n || 'Gast', 40), c = mem.color || colorOf(f);
       const mine = urlKey(tab.url);
+      /* Spiele (Wettrennen, Kino …): unabhängig von der Seite, klein gehalten */
+      if (ev === 'game') { if (p.g && typeof p.g === 'object' && JSON.stringify(p.g).length < 8000) try { o.onGame && o.onGame({ f, n, c }, p.g); } catch {} return; }
       if (tab.priv) return;                                     /* privater Tab: nichts zeigen, nichts steuern */
       if (ev === 'react') return toPage({ k: 'react', f, n, c, e: str(p.e, 8), x: p.x == null ? null : clamp01(p.x), y: p.y == null ? null : clamp01(p.y), same: p.u === mine });
       if (!mine || p.u !== mine) { if (ev === 'cur') toPage({ k: 'gone', f }); return; }
@@ -215,6 +217,11 @@
         follow = k && k !== me.key && members.has(k) ? k : null;
         if (follow) go(members.get(follow).url);
         emit();
+      },
+      game(g) {
+        if (status !== 'live' || !g || typeof g !== 'object') return false;
+        const s = JSON.stringify(g); if (s.length >= 8000) return false;
+        return raw(topic(), 'broadcast', { type: 'broadcast', event: 'game', payload: { f: me.key, n: me.name, g } });
       },
       setMe(p) { Object.assign(me, p || {}); if (status === 'live') track(); emit(); },
       get inRoom() { return !!code; }

@@ -57,7 +57,8 @@ function ensureHub() {
       url: c.url, key: c.key, WS: globalThis.WebSocket, me: meNow(),
       inject: b => { if (curWc && !curWc.isDestroyed()) run(curWc, `window.__dwT && __dwT.apply(${JSON.stringify(b)})`); },
       navigate: url => opts.go(url),
-      emit: s => opts.emit({ ...s, configured: true, signedIn: !!opts.account().signedIn })
+      emit: s => opts.emit({ ...s, configured: true, signedIn: !!opts.account().signedIn }),
+      onGame: (from, g) => { if (opts.onGame) opts.onGame(from, g); }
     });
   }
   return hub;
@@ -102,5 +103,8 @@ function quit() { if (hub && hub.inRoom) hub.leave(true); stopAll(); }
 
 /* Für die Freunde: offener Raum (Code ohne Bindestrich) oder '' */
 const room = () => (hub && hub.inRoom ? hub.state().code || '' : '');
+const game = g => (hub && hub.inRoom ? hub.game(g) : false);
+const live = () => !!(hub && hub.inRoom && hub.state().status === 'live');
+const me = () => { const m = meNow(); return { key: m.key, name: m.name, color: hub ? hub.state().members.find(x => x.me)?.color || R.colorOf(m.key) : R.colorOf(m.key) }; };
 
-module.exports = { init, api, refresh, quit, room };
+module.exports = { init, api, refresh, quit, room, game, live, me };

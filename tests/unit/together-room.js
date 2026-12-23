@@ -6,7 +6,7 @@ const ok = (n, c, extra = '') => { console.log((c ? 'OK   ' : 'FEHL ') + n + (ex
 function dev(name, platform) {
   const d = { got: [], nav: [], st: null };
   d.hub = R.createHub({ url: BASE, key: KEY, WS: WebSocket, me: { key: name + '-' + Math.random().toString(36).slice(2, 8), uid: 'u', name, platform },
-    inject: b => d.got.push(...b), navigate: u => d.nav.push(u), emit: s => { d.st = s; } });
+    inject: b => d.got.push(...b), navigate: u => d.nav.push(u), emit: s => { d.st = s; }, onGame: (f, g) => d.games = (d.games || []).concat({ f, g }) });
   return d;
 }
 (async () => {
@@ -45,6 +45,10 @@ function dev(name, platform) {
   await wait(900);
   ok('Scroll nur beim Folgen', phone.got.some(m => m.k === 'scr' && m.y === 0.6));
   ok('Reaktion', phone.got.some(m => m.k === 'react' && m.e === '🔥'));
+  /* Spiele (Wettrennen): kommen unabhängig von der Seite an, mit Name des Absenders */
+  pc.hub.game({ race: { t: 'step', id: 'x1', clicks: 2, title: 'Motorsport' } });
+  await wait(800);
+  ok('Spiel-Nachricht', (phone.games || []).some(x => x.g.race && x.g.race.title === 'Motorsport' && x.f.n === 'Lea'), JSON.stringify((phone.games || [])[0] || null).slice(0, 80));
   /* Privat: Inkognito-Tab verrät keine Adresse */
   pc.hub.setTab({ url: 'https://geheim.example/', title: 'Geheim', priv: true });
   await wait(1200);

@@ -1,0 +1,58 @@
+/* Dulidan Web · race.css – Wikipedia-Wettrennen: Leiste unter der Toolbar, Countdown, Ergebnis mit Klick-Pfaden */
+.racebar{height:0;overflow:hidden;display:flex;align-items:center;gap:10px;padding:0 12px;transition:height .55s var(--spring);font-family:var(--mono);font-size:11px;letter-spacing:.08em}
+body.racing{--chrome-h:calc(var(--title-h) + var(--tool-h) + 42px)}
+body.racing.find-open{--chrome-h:calc(var(--title-h) + var(--tool-h) + 88px)}
+body.racing .racebar{height:40px;background:linear-gradient(90deg,rgba(129,34,181,.28),rgba(192,32,184,.12) 50%,rgba(7,6,11,.4));border-bottom:1px solid rgba(var(--mag-rgb),.35)}
+.rb-goal{display:flex;align-items:center;gap:8px;color:var(--text);white-space:nowrap}
+.rb-goal b{font:700 14px/1 var(--sans);letter-spacing:0;color:#fff;text-shadow:0 0 14px rgba(255,122,230,.8)}
+.rb-goal i{width:9px;height:9px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 10px #ff4d6d;animation:rbPulse 1s infinite}
+@keyframes rbPulse{50%{opacity:.25}}
+.rb-time{font:700 16px/1 var(--mono);color:#fff;min-width:74px;text-align:right}
+.rb-n{color:var(--muted)}
+.rb-ps{flex:1;display:flex;gap:6px;overflow:hidden;min-width:0}
+.rb-p{display:flex;align-items:center;gap:6px;height:26px;padding:0 9px 0 4px;border-radius:13px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.rb-p em{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:var(--c);color:#07060b;font:700 10px/1 var(--sans);font-style:normal}
+.rb-p span{overflow:hidden;text-overflow:ellipsis;color:var(--muted);letter-spacing:0;font-family:var(--sans);font-size:12px}
+.rb-p.done{border-color:#3ddc97;background:rgba(61,220,151,.14)} .rb-p.done span{color:#3ddc97}
+.rb-p.flash{animation:rbFlash .6s}
+@keyframes rbFlash{30%{transform:scale(1.08);border-color:var(--pink)}}
+.racebar .btn{height:28px;padding:0 12px;font-size:10px}
+
+.race-count{position:fixed;inset:var(--chrome-h) 0 0 0;z-index:60;display:grid;place-items:center;background:radial-gradient(circle,rgba(129,34,181,.35),rgba(7,6,11,.92) 70%);pointer-events:none}
+.race-count .rc-n{font:800 min(34vw,320px)/1 var(--sans);color:#fff;text-shadow:0 0 60px rgba(255,122,230,.9),0 0 140px rgba(129,34,181,.9);animation:rcPop .9s cubic-bezier(.2,1.6,.4,1) both}
+.race-count .rc-t{position:absolute;bottom:18%;left:0;right:0;text-align:center;font:600 22px/1.3 var(--sans);color:var(--text)}
+.race-count .rc-t b{color:var(--pink)}
+@keyframes rcPop{from{transform:scale(2.6);opacity:0;filter:blur(18px)}40%{opacity:1;filter:none}to{transform:scale(.9)}}
+
+.race-res{position:fixed;inset:var(--chrome-h) 0 0 0;z-index:60;overflow:auto;padding:34px max(24px,6vw) 40px;background:radial-gradient(1200px 600px at 50% 0,rgba(129,34,181,.4),transparent),rgba(7,6,11,.96)}
+.rr-head{text-align:center}
+.rr-head small{font:600 11px/1 var(--mono);letter-spacing:.3em;color:var(--pink)}
+.rr-head h2{margin:10px 0 4px;font:800 clamp(28px,4vw,52px)/1.05 var(--sans)}
+.rr-head p{margin:0;color:var(--muted)}
+.rr-pod{display:flex;justify-content:center;align-items:flex-end;gap:14px;margin:30px 0 26px}
+.rr-st{width:150px;text-align:center;animation:rrUp .8s var(--spring) both;animation-delay:calc(var(--i)*.15s)}
+.rr-st em{display:grid;place-items:center;width:54px;height:54px;margin:0 auto 8px;border-radius:50%;background:var(--c);color:#07060b;font:800 22px/1 var(--sans);font-style:normal;box-shadow:0 0 26px var(--c)}
+.rr-st b{display:block;font:700 15px/1.2 var(--sans)}
+.rr-st span{font:600 12px/1.3 var(--mono);color:var(--muted)}
+.rr-st i{display:grid;place-items:center;margin-top:10px;height:var(--h);border-radius:12px 12px 0 0;background:linear-gradient(180deg,rgba(var(--mag-rgb),.7),rgba(129,34,181,.25));font:800 34px/1 var(--mono);font-style:normal}
+@keyframes rrUp{from{transform:translateY(60px);opacity:0}}
+.rr-path{margin:0 auto 14px;max-width:1100px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.rr-path h3{display:flex;align-items:center;gap:10px;margin:0 0 10px;font:700 14px/1 var(--sans)}
+.rr-path h3 em{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.rr-path h3 span{font:500 11px/1 var(--mono);color:var(--muted);letter-spacing:.06em}
+.rr-path h3 .cheat{color:#ff4d6d}
+.rr-chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.rr-chain a{padding:5px 10px;border-radius:9px;background:rgba(var(--mag-rgb),.14);border:1px solid rgba(var(--mag-rgb),.3);color:var(--text);font-size:12.5px;text-decoration:none;cursor:pointer;animation:rrIn .4s both;animation-delay:calc(var(--k)*.06s)}
+.rr-chain a.goal{background:rgba(61,220,151,.18);border-color:#3ddc97;color:#3ddc97;font-weight:700}
+.rr-chain i{color:var(--pink);font-style:normal;animation:rrIn .4s both;animation-delay:calc(var(--k)*.06s)}
+@keyframes rrIn{from{opacity:0;transform:translateX(-8px) scale(.8)}}
+.rr-acts{display:flex;justify-content:center;gap:10px;margin-top:22px}
+
+.rc-targets{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.rc-targets button{height:32px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text);font:600 12.5px/1 var(--sans);cursor:pointer}
+.rc-targets button.on{background:linear-gradient(100deg,var(--vio),var(--mag));border-color:transparent;color:#fff}
+.rc-own{width:100%;height:36px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--text);font:500 13px/1 var(--sans);outline:none;box-sizing:border-box}
+.rc-own:focus{border-color:var(--pink)}
+.rc-last{margin-top:16px}
+.rc-last li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:13px}
+.rc-last ol{list-style:none;margin:6px 0 0;padding:0}

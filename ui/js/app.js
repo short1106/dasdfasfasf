@@ -25,7 +25,8 @@ import { createOverview } from './overview.js';
 import { musicState, apply as applyMusic, trackName } from './bgmusic.js';
 import { groups, ensureGroup, layoutGroups, chipBurst, tabMenu, PRESETS } from './groups.js';
 import { initAccount, syncTabs, accountCommands, accountState, ACCOUNT_PAGE } from './accountsync.js';
-import { initTogether, togetherCommands } from './together.js';
+import { initTogether, togetherCommands, togetherState } from './together.js';
+import { initRace, raceCommands } from './race.js';
 import { initFriends, friendsCommands, openFriends } from './friends.js';
 import { initWrapped, openWrapped } from './wrapped.js';
 import { initStats, bump } from './stats.js';
@@ -628,6 +629,7 @@ const COMMANDS = () => [
   ...togetherCommands(),
   ...friendsCommands(),
   ...petCommands(),
+  ...raceCommands(),
   ...PACKS.map(([k, n]) => ({ icon: 'sound', name: 'Soundpack: ' + n.charAt(0) + n.slice(1).toLowerCase(), key: '', run: () => { setSetting('soundpack', k); if (k !== 'aus') previewPack(k === 'auto' ? undefined : k); toast(k === 'aus' ? 'Soundpack aus' : '♪ Soundpack ' + n); } })),
   { icon: 'wrapped', name: 'Dulidan Wrapped ' + new Date().getFullYear() + ' · dein Jahr im Netz', key: '', run: () => openWrapped() }
 ];
@@ -930,6 +932,7 @@ async function start() {
   initStats();
   initKeySound();
   initPet();
+  initRace({ open: url => newTab(url), inRoom: () => togetherState().status === 'live' });
   initFriends({ account: () => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) activate(ex); else newTab(ACCOUNT_PAGE); }, openTogether: () => openPanel('together', $('#btnTogether')) });
   initWrapped({ name: () => { const a = accountState(); return (a && a.user && a.user.name) || ''; } });
   initTogether({ go: url => (active && !active.incognito ? go(active, url) : newTab(url)), account: () => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) activate(ex); else newTab(ACCOUNT_PAGE); }, toast });

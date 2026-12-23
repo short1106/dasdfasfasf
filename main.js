@@ -20,6 +20,7 @@ const timetravel = require('./main/timetravel.js');
 const together = require('./main/together.js');
 const friends = require('./main/friends.js');
 const pet = require('./main/pet.js');
+const race = require('./main/race.js');
 const { pageMenu } = require('./main/contextmenu.js');
 
 const ROOT = __dirname;
@@ -229,6 +230,10 @@ function wire(t, wc) {
   wc.on('did-stop-loading', snap);
   wc.on('did-navigate-in-page', (_, url, isMain) => { if (isMain) snap(); });
   wc.on('did-navigate', push);
+  /* Wettrennen: will-navigate = Klick/Skript in der Seite, tab:navigate = eingetippt, sonst Zurück/Vor */
+  wc.on('will-navigate', () => { t.navHow = 'link'; });
+  wc.on('did-navigate', (_, url) => { race.nav(t.id, url, t.navHow || 'hist'); t.navHow = null; });
+  wc.on('did-navigate-in-page', (_, url, isMain) => { if (isMain) race.nav(t.id, url, 'inpage'); });
   wc.on('did-navigate-in-page', push);
   wc.on('page-favicon-updated', (_, icons) => ui('tab', { id: t.id, favicon: icons[0] || null }));
   wc.on('did-start-navigation', d => {
@@ -688,6 +693,7 @@ function ipc() {
     const t = tab(id);
     if (!t || typeof url !== 'string' || !/^(https?|file|dulidan):/i.test(url)) return false;
     t.failedUrl = null;
+    t.navHow = 'typed';
     ensureView(t).webContents.loadURL(url).catch(() => {});
     return true;
   });
@@ -762,6 +768,7 @@ function ipc() {
   h('friends', (op, arg) => friends.api(String(op), arg));
   /* Wrapped: Zahlen, die nur der Main kennt (Zeitreise-Stände, Freunde) */
   h('pet', c => pet.config(c));
+  h('race', (op, arg) => race.api(String(op || 'state'), arg));
   h('keysound', on => { kbOn = !!on; for (const t of tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) t.view.webContents.send('kb:on', kbOn); return kbOn; });
   h('wrapped', async () => ({ ...timetravel.stats(), friends: (await friends.api('state')).friends.filter(f => f.status === 'accepted').length }));
   h('update:state', () => ({ ...updater.current(), current: app.getVersion() }));
@@ -933,7 +940,8 @@ app.whenReady().then(() => {
     ui(type, type === 'open-tab' ? d : { d });
   } });
   friends.init({ userData: app.getPath('userData'), emit: d => ui('friends', { d }), notify: d => ui('friend-note', { d }), room: () => together.room(), active: () => tabs.get(activeId) });
-  together.init({ emit: d => ui('together', { d }), account: () => account.state(), active: () => tabs.get(activeId), go: url => ui('together-go', { url }) });
+  together.init({ emit: d => ui('together', { d }), account: () => account.state(), active: () => tabs.get(activeId), go: url => ui('together-go', { url }), onGame: (f, g) => { if (g.race) race.onGame(f, g.race); else if (g.kino) ui('kino', { f, g: g.kino }); } });
+  race.init({ ui, game: g => together.game(g), me: () => together.me(), inRoom: () => together.live() });
   goals.init(app.getPath('userData'), url => net.fetch(process.env.DW_PROXY_BASE ? process.env.DW_PROXY_BASE + '/' + url.replace(/^https:\/\//, '') : url, { signal: AbortSignal.timeout(10000) }), celebrateGoal);
   translateModels.init(app.getPath('userData'), url => proxySession().fetch(url, { signal: AbortSignal.timeout(180000) }));
   ipc();
