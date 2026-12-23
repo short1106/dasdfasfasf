@@ -101,6 +101,9 @@ class MainActivity : Activity() {
     private var suggestSeq = 0
     private var timeLayer: WebView? = null
     private var tgLayer: WebView? = null
+    private var wrLayer: WebView? = null
+    /* Was Freunde sehen dürfen (Raum, Seite) – vom Hauptthread gepflegt, vom Freunde-Thread gelesen */
+    @Volatile private var actInfo = JSONObject()
 
     /* ===================== Aufbau ===================== */
     @SuppressLint("SetJavaScriptEnabled")
@@ -115,6 +118,14 @@ class MainActivity : Activity() {
         Account.init(this, store)
         Account.onSettings = { Dw.apply(store.accent, store.customColor); Dw.anim = store.anim; bar.pill.resetShader(); bar.invalidate(); homeThumbCache = null; pushHome(); SearchWidget.refresh(this); toast("☁ Einstellungen vom Konto übernommen") }
         Account.onOpen = { newTab(it) }
+        /* Freunde: Herzschlag/Abruf (Friends.kt), Meldungen als Toast, „Beitreten“ öffnet den Raum */
+        Friends.init(this)
+        Friends.onNote = { toast(it); Haptic.play("fire") }
+        Friends.onJoin = { joinRoom(it) }
+        Friends.activity = { actInfo }
+        /* Gerade angemeldet (Sync läuft nach dem Anmelden) → Freunde sofort holen */
+        var accIn = Account.signedIn()
+        Account.onState = { val now = Account.signedIn(); if (now && !accIn) Friends.kick(); accIn = now }
         /* Zeitreise: Stände speichern, Aktionen aus der Zeitreise-Ebene */
         TimeTravel.init(this)
         TimeTravel.onClose = { closeTime() }
@@ -241,6 +252,7 @@ class MainActivity : Activity() {
     private fun createTab(): Tab { val t = Tab(nextId++); tabs.add(t); return t }
 
     private fun newTab(url: String?, intro: Boolean = true) {
+        store.bump("tabs")
         val t = createTab()
         activate(t, reveal = false)
         if (url != null) navigate(t, url) else if (intro) { homeJs("dwClear();dwIntro()") }
@@ -487,6 +499,7 @@ class MainActivity : Activity() {
     private fun go(text: String) {
         val url = Search.resolve(text, store.engine) ?: return
         val t = active ?: return
+        if (SearchProxy.queryOf(url) != null || url.contains("?q=") || url.contains("query=")) store.bump("searches")
         hideKeyboard()
         suggest.hide()
         navigate(t, url)
@@ -676,6 +689,8 @@ class MainActivity : Activity() {
             "account" -> go(SearchProxy.ACCOUNT)
             "time" -> openTime()
             "together" -> openTogether()
+            "friends" -> active?.let { navigate(it, SearchProxy.FRIENDS) } ?: newTab(SearchProxy.FRIENDS)
+            "wrapped" -> openWrapped()
             "bookmark" -> if (t != null && !t.home && t.url.startsWith("http")) { Haptic.play("fire"); toast(if (store.toggleBookmark(t.url, t.title)) "★ Lesezeichen gesetzt" else "Lesezeichen entfernt") } else toast("Erst eine Seite öffnen")
             "widget" -> if (!SearchWidget.pin(this)) toast("Startbildschirm lange drücken → Widgets → Dulidan Suche")
             "fwd" -> t?.web?.let { if (it.canGoForward()) it.goForward() }
@@ -817,6 +832,7 @@ class MainActivity : Activity() {
     }
     /* Aktuellen Tab an den Raum melden und den Agenten einsetzen (idempotent) */
     private fun tgArm() {
+        noteAct()
         if (!Together.inRoom) return
         val t = active
         val web = t?.web
@@ -840,6 +856,10 @@ class MainActivity : Activity() {
             ui.post {
                 val was = Together.inRoom
                 Together.inRoom = o.optString("code").isNotEmpty() || o.optBoolean("live")
+                val code = o.optString("code").replace("-", "")
+                if (code.isNotEmpty() && code != Together.code) store.bump("rooms")
+                Together.code = if (Together.inRoom) code else ""
+                noteAct()
                 if (Together.inRoom && !was) { ui.removeCallbacks(tgPoll); ui.post(tgPoll); tgArm() }
                 if (!Together.inRoom && was) {
                     ui.removeCallbacks(tgPoll)
@@ -857,7 +877,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun openAccount() { ui.post { hideTogether(); active?.let { navigate(it, SearchProxy.ACCOUNT) } ?: newTab(SearchProxy.ACCOUNT) } }
     }
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
-    private fun makeTogether(): WebView {
+    private fun makeTogether(join: String = ""): WebView {
         val v = WebView(this)
         v.setBackgroundColor(Dw.BG)
         v.settings.javaScriptEnabled = true
@@ -882,10 +902,82 @@ class MainActivity : Activity() {
             }
         }
         val d = resources.displayMetrics.density
-        v.loadUrl("https://${SearchProxy.HOST}/together/index.html?top=${(insetTop / d).toInt()}&bot=${(insetBottom / d).toInt()}&anim=${Dw.anim}")
+        v.loadUrl("https://${SearchProxy.HOST}/together/index.html?top=${(insetTop / d).toInt()}&bot=${(insetBottom / d).toInt()}&anim=${Dw.anim}" + (if (join.isNotEmpty()) "&join=$join" else ""))
         root.addView(v, root.indexOfChild(topFx), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         tgLayer = v
         return v
+    }
+
+    /* ===================== Freunde ===================== */
+    /* Raum und (nur mit Einstellung „alles“, in Friends.kt geprüft) Seite des aktiven Tabs für den Online-Status */
+    private fun noteAct() {
+        val t = active
+        val real = t != null && !t.home && t.url.startsWith("http")
+        val host = if (real) (try { Uri.parse(t!!.url).host?.removePrefix("www.") } catch (_: Exception) { null } ?: "") else ""
+        actInfo = JSONObject().put("room", Together.code).put("host", host).put("title", if (real) t!!.title else "")
+    }
+    /* „Beitreten“ in der Freunde-Liste: Zusammen-Ebene öffnen und dem Raum beitreten */
+    private fun joinRoom(code: String) {
+        if (!Regex("^[A-Z2-9]{7}$").matches(code)) return
+        val existing = tgLayer
+        if (existing == null) { makeTogether(code); openTogether() }
+        else { openTogether(); existing.evaluateJavascript("window.dwJoin&&dwJoin('$code')", null) }
+    }
+
+    /* ===================== Wrapped ===================== */
+    /* Eigene Ebene (shared/wrapped/) mit Brücke DwW nur dort: Daten holen, Karte speichern/teilen, schließen */
+    inner class WrBridge {
+        @JavascriptInterface fun data(): String = Wrapped.data(store).toString()
+        @JavascriptInterface fun save(dataUrl: String): String {
+            val uri = Wrapped.save(this@MainActivity, dataUrl)
+            ui.post { toast(if (uri != null) "Gespeichert in Bilder › Dulidan" else if (Build.VERSION.SDK_INT < 29) "Speichern geht ab Android 10" else "Speichern ging nicht") }
+            return if (uri != null) "ok" else ""
+        }
+        @JavascriptInterface fun share(dataUrl: String) {
+            val uri = Wrapped.save(this@MainActivity, dataUrl)
+            ui.post {
+                if (uri == null) { toast("Teilen ging nicht"); return@post }
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Wrapped teilen"))
+            }
+        }
+        @JavascriptInterface fun close() { ui.post { closeWrapped() } }
+        @JavascriptInterface fun haptic() { ui.post { Haptic.play("tap") } }
+    }
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    private fun openWrapped() {
+        if (wrLayer != null) return
+        hideKeyboard()
+        Haptic.play("fire")
+        val v = WebView(this)
+        v.setBackgroundColor(Dw.BG)
+        v.settings.javaScriptEnabled = true
+        v.isVerticalScrollBarEnabled = false; v.overScrollMode = View.OVER_SCROLL_NEVER
+        v.addJavascriptInterface(WrBridge(), "DwW")       /* nur in dieser Ebene, nie in Tabs */
+        v.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, r: WebResourceRequest) = true
+            /* Nur eigene Dateien (wrapped/ + Schriften + Favicons aus dem Verlauf gibt es hier nicht), nichts aus dem Netz */
+            override fun shouldInterceptRequest(view: WebView, r: WebResourceRequest): WebResourceResponse? {
+                val u = r.url
+                val empty = WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                if (u.scheme != "https" || u.host != SearchProxy.HOST) return empty
+                val file = (u.path ?: "/").removePrefix("/")
+                if (file.contains("..") || !(file.startsWith("wrapped/") || file.startsWith("search/fonts/"))) return empty
+                val type = when (file.substringAfterLast('.')) { "html" -> "text/html"; "css" -> "text/css"; "js" -> "text/javascript"; "woff2" -> "font/woff2"; else -> "application/octet-stream" }
+                return try { WebResourceResponse(type, if (type.startsWith("text/")) "utf-8" else null, assets.open(file)) } catch (_: Exception) { empty }
+            }
+            override fun onRenderProcessGone(view: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { closeWrapped(); return true }
+        }
+        val d = resources.displayMetrics.density
+        v.loadUrl("https://${SearchProxy.HOST}/wrapped/index.html?top=${(insetTop / d).toInt()}&bot=${(insetBottom / d).toInt()}&anim=${Dw.anim}")
+        v.alpha = 0f
+        root.addView(v, root.indexOfChild(topFx), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        v.animate().alpha(1f).setDuration(450).start()
+        wrLayer = v
+    }
+    private fun closeWrapped() {
+        val v = wrLayer ?: return
+        wrLayer = null
+        v.animate().alpha(0f).setDuration(300).withEndAction { root.removeView(v); v.destroy() }.start()
     }
 
     /* ===================== Updates ===================== */
@@ -953,6 +1045,7 @@ class MainActivity : Activity() {
         when {
             fullView != null -> (active?.web?.webChromeClient as? ChromeClient)?.onHideCustomView()
             timeLayer != null -> timeLayer?.evaluateJavascript("window.dwBack?dwBack():0", null)
+            wrLayer != null -> wrLayer?.evaluateJavascript("window.dwBack?dwBack():0", null)
             tgLayer?.visibility == View.VISIBLE -> hideTogether()
             menu.open -> menu.hide()
             calc.open -> calc.hide()
@@ -967,13 +1060,13 @@ class MainActivity : Activity() {
     @Deprecated("Framework-Activity")
     override fun onBackPressed() { if (!handleBack()) moveTaskToBack(true) }
 
-    override fun onPause() { super.onPause(); saveSession(); CookieManager.getInstance().flush(); homeJs("dwPause(true)"); bar.running = false }
+    override fun onPause() { super.onPause(); Friends.pause(); saveSession(); CookieManager.getInstance().flush(); homeJs("dwPause(true)"); bar.running = false }
     override fun onResume() {
-        super.onResume(); bar.running = true; Account.later(1500); if (active?.home == true) homeJs("dwPause(false)")
+        super.onResume(); bar.running = true; Account.later(1500); Friends.resume(); if (active?.home == true) homeJs("dwPause(false)")
         /* Beim Zurückkommen (z. B. nach dem Erlauben) wieder nach Updates schauen; intern höchstens alle 3 h */
         if (::updater.isInitialized) ui.postDelayed({ updater.check() }, 2500)
     }
-    override fun onDestroy() { ui.removeCallbacks(tgPoll); tgLayer?.destroy(); timeLayer?.destroy(); for (t in tabs) t.web?.destroy(); home.destroy(); super.onDestroy() }
+    override fun onDestroy() { ui.removeCallbacks(tgPoll); tgLayer?.destroy(); wrLayer?.destroy(); timeLayer?.destroy(); for (t in tabs) t.web?.destroy(); home.destroy(); super.onDestroy() }
 
     private var geoPending: Pair<String, GeolocationPermissions.Callback>? = null
     override fun onRequestPermissionsResult(req: Int, perms: Array<out String>, res: IntArray) {

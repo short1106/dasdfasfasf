@@ -1,6 +1,6 @@
 /* Dulidan Web · together/page.js – Handy-Ebene „Zusammen surfen“: hält den Raum (room.js) und zeigt Lobby/Raum
    Brücke DwT (nur in dieser Ebene, von MainActivity): me() · config() · toTab(json) · state(json) · nav(url) · hide() · haptic() · openAccount()
-   Von nativ: dwFromTab(json) (Ereignisse aus dem aktiven Tab), dwTab({url,title,priv}), dwShow(), dwBack() */
+   Von nativ: dwFromTab(json) (Ereignisse aus dem aktiven Tab), dwTab({url,title,priv}), dwShow(), dwBack(), dwJoin(code) bzw. ?join= */
 (function () {
   'use strict';
   const B = window.DwT || null;
@@ -124,6 +124,15 @@
   window.dwTab = t => { lastTab = t || { url: '', title: '' }; if (hub) hub.setTab(lastTab); };
   window.dwShow = () => render();
   window.dwBack = () => { try { B && B.hide(); } catch {} };
+  /* „Beitreten“ aus der Freunde-Liste: direkt in den Raum (verlässt einen anderen offenen Raum vorher) */
+  window.dwJoin = code => {
+    const c = R.normCode(String(code || '')); if (!c) return;
+    const h = ensureHub(); if (!h) return render();
+    if (h.inRoom && h.state().code === c) return render();
+    if (h.inRoom) h.leave(true);
+    h.setMe(meKey()); h.join(c); err = ''; render();
+  };
   $('close').onclick = () => { try { B && B.hide(); } catch {} };
   render();
+  if (q.get('join')) window.dwJoin(q.get('join'));
 })();

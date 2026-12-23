@@ -20,6 +20,7 @@ object SearchProxy {
     const val MAPS = "https://$HOST/maps/index.html"
     const val TRANSLATE = "https://$HOST/translate/index.html"
     const val ACCOUNT = "https://$HOST/account/index.html"
+    const val FRIENDS = "https://$HOST/friends/index.html"
     /* Gleiche Liste wie am Desktop (main.js PROXY_HOSTS) – nicht aufweichen */
     private val SOURCES = setOf("html.duckduckgo.com", "lite.duckduckgo.com", "duckduckgo.com", "de.wikipedia.org", "api.mymemory.translated.net",
         "photon.komoot.io", "routing.openstreetmap.de", "get.geojs.io",
@@ -31,7 +32,7 @@ object SearchProxy {
         "opensky-network.org")
     /* OSM-Dienste wollen eine ehrliche App-Kennung statt eines Browser-UA */
     private val OSM = setOf("photon.komoot.io", "routing.openstreetmap.de")
-    private val FILES = listOf("search/", "maps/", "translate/", "account/", "vendor/maplibre/", "vendor/bergamot/")
+    private val FILES = listOf("search/", "maps/", "translate/", "account/", "friends/", "vendor/maplibre/", "vendor/bergamot/")
     private val MIME = mapOf("html" to "text/html", "css" to "text/css", "js" to "text/javascript", "mjs" to "text/javascript", "json" to "application/json",
         "webp" to "image/webp", "woff2" to "font/woff2", "png" to "image/png", "svg" to "image/svg+xml", "wasm" to "application/wasm")
     private const val MAP_CONFIG = """{"tiles":"https://tiles.openfreemap.org/planet","glyphs":"https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"}"""
@@ -49,6 +50,7 @@ object SearchProxy {
             url.startsWith(MAPS) -> "Maps" to MAPS
             url.startsWith(TRANSLATE) -> "Übersetzer" to TRANSLATE
             url.startsWith(ACCOUNT) -> return "Dulidan-Konto"
+            url.startsWith(FRIENDS) -> return "Freunde"
             else -> return null
         }
         val q = try { Uri.parse(url).getQueryParameter("q") } catch (_: Exception) { null }
@@ -64,6 +66,7 @@ object SearchProxy {
             "/api/mapconfig" -> return json(MAP_CONFIG)
             "/api/model" -> return model(ctx, r)
             "/api/account" -> return account(r)
+            "/api/friends" -> return friends(r)
         }
         /* Nur die eigenen Seiten, die beiden Bibliotheken und den geteilten Rechner ausliefern */
         val file = path.removePrefix("/")
@@ -118,6 +121,14 @@ object SearchProxy {
         if (r.method != "GET" || !trusted(r)) return status(403)
         val b = try { JSONObject(r.url.getQueryParameter("b") ?: "{}") } catch (_: Exception) { JSONObject() }
         val out = try { Account.api(r.url.getQueryParameter("op") ?: "state", b) } catch (e: Exception) { JSONObject().put("ok", false).put("error", "Interner Fehler") }
+        return json(out.toString(), "no-store")
+    }
+
+    /* Freunde (Friends.kt): wie das Konto, nur eigene Seiten mit x-dw, verlässt das Gerät nur als Supabase-Aufruf */
+    private fun friends(r: WebResourceRequest): WebResourceResponse {
+        if (r.method != "GET" || !trusted(r)) return status(403)
+        val b = try { JSONObject(r.url.getQueryParameter("b") ?: "{}") } catch (_: Exception) { JSONObject() }
+        val out = try { Friends.api(r.url.getQueryParameter("op") ?: "state", b) } catch (e: Exception) { JSONObject().put("ok", false).put("error", "Interner Fehler") }
         return json(out.toString(), "no-store")
     }
 

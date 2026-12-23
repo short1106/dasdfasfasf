@@ -8,7 +8,7 @@ const path = require('node:path');
 const account = require('./account.js');
 
 const ONLINE_MS = 3 * 60 * 1000;
-const APPS = { web: 'Dulidan Web', music: 'Dulidan Music', works: 'Dulidan Works' };
+const APPS = { web: 'Dulidan Web', 'web-android': 'Dulidan Web · Handy', music: 'Dulidan Music', works: 'Dulidan Works' };
 let opts = null, FILE = '', cfg = { share: 'app' };
 let data = null, err = '', lastAct = '', busy = null, first = true;
 let beatT = 0, pollT = 0, actT = 0;

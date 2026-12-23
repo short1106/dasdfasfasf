@@ -35,7 +35,7 @@
 .fr-m small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fr-m.live small{color:#bff5cf}
 .tg-n em.app{color:#07060b;background:#7af3ff}
-.tg-n em.app-web{background:var(--pink)}
+.tg-n em.app-web,.tg-n em.app-web-android{background:var(--pink)}
 .tg-n em.app-music{background:#39e36b}
 .tg-n em.app-works{background:#ffc27a}
 .tg-mb{display:flex;gap:6px;flex:none}

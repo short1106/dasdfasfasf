@@ -103,7 +103,7 @@ function row(f) {
     h('div', { class: 'tg-who' },
       h('div', { class: 'tg-n' }, h('span', {}, f.name),
         f.role ? h('em', { class: 'mono role' }, f.role.toUpperCase()) : null,
-        f.online && a ? h('em', { class: 'mono app app-' + a.app }, a.app.toUpperCase()) : null),
+        f.online && a ? h('em', { class: 'mono app app-' + a.app }, a.app === 'web-android' ? 'HANDY' : a.app.toUpperCase()) : null),
       h('small', {}, line(f))),
     h('div', { class: 'tg-mb' }, ...acts));
 }

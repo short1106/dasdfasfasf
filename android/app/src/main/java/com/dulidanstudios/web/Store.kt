@@ -68,6 +68,16 @@ class Store(ctx: Context) {
         get() = p.getString("remoteSet", "{}") ?: "{}"
         set(v) = p.edit().putString("remoteSet", v).apply()
 
+    /* Kleine Jahres-Statistik für Wrapped (nur lokal): Tabs, Suchen, Räume. Neues Jahr → neuer Schlüssel. */
+    @Synchronized fun bump(k: String) {
+        val key = "stats_" + java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        val o = try { JSONObject(p.getString(key, null) ?: "{}") } catch (_: Exception) { JSONObject() }
+        if (!o.has("since")) o.put("since", System.currentTimeMillis())
+        o.put(k, o.optInt(k) + 1)
+        p.edit().putString(key, o.toString()).apply()
+    }
+    fun stats(year: Int): JSONObject = try { JSONObject(p.getString("stats_$year", null) ?: "{}") } catch (_: Exception) { JSONObject() }
+
     var booted: Boolean
         get() = p.getBoolean("booted", false)
         set(v) = p.edit().putBoolean("booted", v).apply()

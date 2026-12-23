@@ -53,6 +53,16 @@ object TimeTravel {
     }
 
     /* Adresse ohne #Anker, sonst wäre jeder Sprung eine neue Seite */
+    /* Für Wrapped: Stände dieses Jahres und von wie vielen Seiten */
+    fun yearStats(from: Long): Pair<Int, Int> = synchronized(lock) {
+        var snaps = 0; var pages = 0
+        for (k in idx.keys()) {
+            val a = idx.optJSONObject(k)?.optJSONArray("snaps") ?: continue
+            val n = (0 until a.length()).count { a.optJSONObject(it)?.optLong("t", 0L) ?: 0L >= from }
+            snaps += n; if (n > 0) pages++
+        }
+        Pair(snaps, pages)
+    }
     fun normUrl(u: String) = u.substringBefore('#')
     private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
     private fun keyOf(u: String) = sha1(normUrl(u)).take(20)

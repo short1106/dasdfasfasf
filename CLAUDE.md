@@ -235,13 +235,15 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
 - **Server** (`supabase/schema.sql`, Abschnitt „Freunde“): `profiles.code` (Freundescode, 8 Zeichen, unveränderlich), `friends(a,b,status)` nur über die security-definer-Funktionen `dulidan_freund_anfragen/annehmen/entfernen` und `dulidan_freunde()` (eine Antwort mit Code, Freunden, Anfragen und den Status der bestätigten Freunde), `status(user_id, app, state, at)` je Konto+App, eigene Zeile per Upsert. Online = `at` < 3 min und kein `state.off`. Gegen echtes PostgreSQL mit RLS geprüft (Fremde sehen nichts, direkte Schreibversuche scheitern, anon darf keine Funktion). Protokoll für andere Apps: `supabase/KONTO.md` §7, `UEBERGABE-ANDERE-APPS.md`, Baustein `konto.friends/addFriend/acceptFriend/removeFriend/setStatus/clearStatus`.
 - **PC `main/friends.js`:** holt `rpc/dulidan_freunde` alle 30 s (`DW_FRIENDS_EVERY`), Herzschlag `app=web` alle 60 s (`DW_BEAT_EVERY`) plus sofort bei Raum-/Seitenwechsel (Vergleich alle 4 s), `off` beim Beenden und vor dem Abmelden (`account.onBeforeSignOut`). Sichtbarkeit in `userData/friends.json`: `aus` (unsichtbar), `app` (online + Zusammen-Raum, Standard), `alles` (dazu Host/Titel des aktiven Tabs, nie Inkognito). Meldungen (`friend-note`): Anfrage, angenommen, online, im Raum. `account.rest()` ist der angemeldete REST-Zugang.
 - **UI `ui/js/friends.js` + `css/friends.css`:** Knopf `#btnFriends` (grüne Zahl = online, pinke hüpfende Zahl = Anfragen), Panel `#friends` (Code zum Kopieren, Hinzufügen per Code, Anfragen annehmen/ablehnen, Liste online zuerst mit App-Abzeichen und „hört …“/„im Raum …“, „Beitreten“ → `together join`, Entfernen mit zweitem Klick, Sichtbarkeit), `Strg+Umschalt+F`, Palette „Freunde“, „Freundescode kopieren“, „Raum von X beitreten“.
-- **Android:** noch nicht. Test `tests/e2e/friends.js` (zweites Konto „Max“ in Node, Nachbau `supabase-mock.js` mit rpc + `/__status`).
+- **Android:** `Friends.kt` (gleiches Protokoll, eigene Status-Zeile `app=web-android`, damit PC und Handy sich nicht gegenseitig offline schreiben; Herzschlag 60 s + Abruf 30 s nur solange die App vorne ist, `onPause` → `off`, vor dem Abmelden `Account.beforeSignOut`), Seite `shared/friends/` als Tab (`SearchProxy.FRIENDS`, `/api/friends?op=state|refresh|add|accept|remove|share|join&b=`, nur mit `x-dw`), Menü-Kachel „✺ Freunde“ (zeigt neue Anfragen/Online), Meldungen als Toast. „Beitreten“ öffnet die Zusammen-Ebene mit `?join=`/`dwJoin(code)`. Sichtbarkeit in Prefs `dw_friends`. Der PC zeigt das Handy als Abzeichen „HANDY“.
+- Test `tests/e2e/friends.js` (zweites Konto „Max“ in Node, Nachbau `supabase-mock.js` mit rpc + `/__status`), Handy `tests/e2e/mobilefriends.js` (Freunde-Seite mit nachgebautem `/api/friends`, Wrapped mit nachgebauter Brücke).
 
 ### 3.13 Dulidan Wrapped (Desktop)
 - Jahresrückblick als Story im Vollbild (`ui/js/wrapped.js`, `css/wrapped.css`, Ebene `#wrapped`, View per `hold('wrapped')`): Intro (Jahreszahl), Seitenaufrufe, Top 5 als Balken-Rennen, Uhrzeit (24 Strahlen, Typ Nachteule/Frühaufsteher/…), Soundtrack (Minuten Musik, Disko-Starts), Deine Welt (Design, Lesezeichen, Zeitreise-Stände, Freunde, Tabs, Suchen), Surf-Typ (aus den Top-Seiten: Beat-Jäger, Kino-Kopf, Code-Magier, …), Abschluss mit Teilen-Karte 1080×1920 (Canvas → `snip:save`).
 - Hintergrund: Canvas mit Warp-Sternen und zwei Farbwolken je Folie, pumpt mit Kicks aus `audio.js`. 7 s je Folie, Klick rechts weiter, links zurück, halten = Pause, ←/→, Esc.
 - Daten nur lokal: Verlauf (`n`, `t`, nur echte Websites), Lesezeichen, `ui/js/stats.js` (`dw_stats_<jahr>`: Tabs, Suchen, Disko, Screenshots, Räume, Musik-Sekunden, aktive Minuten je Stunde/Tag; zählt erst ab Einbau, daher „seit …“), IPC `wrapped` (Zeitreise-Stände, Anzahl Freunde).
 - Palette „Dulidan Wrapped …“, im Dezember/Januar Chip `#wrChip` oben auf der Startseite. Test in `tests/e2e/friends.js`.
+- **Android:** eigene WebView-Ebene `https://dulidan.search/wrapped/index.html` (`shared/wrapped/`, klassisches Skript, gleiche Folien ohne Musik-Folie), Brücke `DwW` nur dort (`data/save/share/close/haptic`), `wrapped/` steht **nicht** in `SearchProxy.FILES`. Daten aus `Wrapped.kt`: Verlauf dieses Jahres, Lesezeichen, `Store.bump/stats` (`stats_<jahr>`: tabs, searches, rooms), `TimeTravel.yearStats`, `Friends.count()`. Karte → MediaStore `Pictures/Dulidan` (ab Android 10), Teilen per `ACTION_SEND`. Zurück-Taste = Folie zurück. Menü-Kachel „✦ Wrapped“.
 
 ### 3.9 Dulidan Maps `shared/maps/` (Desktop)
 - **Aufruf:** `maps …` in der Adressleiste. Der Shortcut zeigt jetzt auf Dulidan Maps statt Google Maps, ebenso die Startseiten-Karte „Dulidan Maps“, Palette und Menü. Die Adressleiste zeigt „Maps · ort“.
@@ -408,7 +410,7 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
   - Akzent: 6 Presets plus „eigene Farbe“ über den Spektrum-Regler (`SpectrumBar` in `Panels.kt`). `Dw.apply(key, custom)` leitet die drei Töne ab wie der Desktop.
   - **Widget-Farbe:** „Wie App“, ein Akzent oder eigene Farbe. `SearchWidget` zeichnet Rand, Mikro- und Rechner-Knopf als Bitmap in dieser Farbe, weil sich Verläufe in RemoteViews nicht umfärben lassen.
   - Bei jedem Farbwechsel ruft die App `SearchWidget.refresh()`.
-- **Auf Android fehlen noch:** Disko-Modus, Musik-Analyse, Passwörter/Autofill, die Designs. Vorher fragen. Maps, Übersetzer, Konto + Sync, Lesezeichen, Zeitreise und Zusammen surfen sind drin. Freunde und Wrapped fehlen noch.
+- **Auf Android fehlen noch:** Disko-Modus, Musik-Analyse, Passwörter/Autofill, die Designs. Vorher fragen. Maps, Übersetzer, Konto + Sync, Lesezeichen, Zeitreise, Zusammen surfen, Freunde und Wrapped sind drin.
 
 ---
 
@@ -555,7 +557,7 @@ Der Nutzer findet die Idee „geil“: ein Modus **ohne Video**, nur Motion-Art-
 - Offene Frage Passwörter: nur einfüllen statt automatisch anmelden?
 - Weitere Ideen, die schon vorgeschlagen wurden und noch nicht entschieden sind:
   - ~~Sync zwischen PC und Handy~~ → erledigt (3.10)
-  - ~~Dulidan Wrapped~~ und ~~Freunde + Online-Status~~ → am PC erledigt (3.12, 3.13). Android offen (erst fragen).
+  - ~~Dulidan Wrapped~~ und ~~Freunde + Online-Status~~ → am PC und auf Android erledigt (3.12, 3.13).
   - ~~Multiplayer „Zusammen surfen“~~ → erledigt mit Crossplay PC ↔ Handy (3.11). Ideen offen: Markierungen/Text-Highlights teilen, Sprach-Chat.
   - ~~Zeitreise für Webseiten~~ → am PC und auf Android erledigt (siehe „Weitere Desktop-Funktionen“ und `TimeTravel.kt`). Ursprüngliche Idee: eigene Besuche als Schnappschüsse mit Zeitstrahl, fremde Stände über das Internet Archive (Wayback/CDX), Text-Vergleich. „In die Zukunft“ nur für einzelne Seiten.
   - Passwörter und Autofill fürs Handy (mit Fingerabdruck)

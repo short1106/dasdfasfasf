@@ -236,6 +236,7 @@ object Account {
         ui.post { onState() }
     }
     private fun signOut(): JSONObject {
+        try { beforeSignOut() } catch (_: Exception) {}
         val s = secret()
         try {
             if (s != null) {
@@ -382,6 +383,12 @@ object Account {
     }
     fun serverConfig(): JSONObject = config()?.let { (u, k) -> JSONObject().put("url", u).put("key", k) } ?: JSONObject()
     fun signedIn() = ::ctx.isInitialized && user() != null
+    /* Für Freunde (Friends.kt): angemeldeter REST-Aufruf, blockierend (nur aus Hintergrund-Threads). Antwort als Text. */
+    fun rest(method: String, path: String, body: String? = null, prefer: String? = null): String = authed(method, path, body, prefer)
+    /* Wird vor dem Abmelden aufgerufen (noch mit gültigem Token), z. B. „offline“ melden */
+    @Volatile var beforeSignOut: () -> Unit = {}
+    /* Fehlercode einer gescheiterten Anfrage (404 = Funktion fehlt auf dem Server) */
+    fun errCode(e: Exception): Int = (e as? HttpErr)?.code ?: 0
     fun initial(): String = user()?.optString("name")?.take(1)?.uppercase() ?: ""
 
     /* Läuft im WebView-Thread von shouldInterceptRequest: blockieren ist dort erlaubt */
