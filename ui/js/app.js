@@ -27,6 +27,7 @@ import { groups, ensureGroup, layoutGroups, chipBurst, tabMenu, PRESETS } from '
 import { initAccount, syncTabs, accountCommands, accountState, ACCOUNT_PAGE } from './accountsync.js';
 import { initTogether, togetherCommands, togetherState } from './together.js';
 import { initRace, raceCommands } from './race.js';
+import { initGraffiti, graffitiCommands } from './graffiti.js';
 import { initFriends, friendsCommands, openFriends } from './friends.js';
 import { initWrapped, openWrapped } from './wrapped.js';
 import { initStats, bump } from './stats.js';
@@ -630,6 +631,7 @@ const COMMANDS = () => [
   ...friendsCommands(),
   ...petCommands(),
   ...raceCommands(),
+  ...graffitiCommands(),
   ...PACKS.map(([k, n]) => ({ icon: 'sound', name: 'Soundpack: ' + n.charAt(0) + n.slice(1).toLowerCase(), key: '', run: () => { setSetting('soundpack', k); if (k !== 'aus') previewPack(k === 'auto' ? undefined : k); toast(k === 'aus' ? 'Soundpack aus' : '♪ Soundpack ' + n); } })),
   { icon: 'wrapped', name: 'Dulidan Wrapped ' + new Date().getFullYear() + ' · dein Jahr im Netz', key: '', run: () => openWrapped() }
 ];
@@ -932,6 +934,7 @@ async function start() {
   initStats();
   initKeySound();
   initPet();
+  initGraffiti({ account: () => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) activate(ex); else newTab(ACCOUNT_PAGE); } });
   initRace({ open: url => newTab(url), inRoom: () => togetherState().status === 'live' });
   initFriends({ account: () => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) activate(ex); else newTab(ACCOUNT_PAGE); }, openTogether: () => openPanel('together', $('#btnTogether')) });
   initWrapped({ name: () => { const a = accountState(); return (a && a.user && a.user.name) || ''; } });

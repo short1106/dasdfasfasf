@@ -237,6 +237,95 @@ revoke execute on function public.dulidan_freund_anfragen(text), public.dulidan_
 grant execute on function public.dulidan_freund_anfragen(text), public.dulidan_freund_annehmen(uuid),
   public.dulidan_freund_entfernen(uuid), public.dulidan_freunde() to authenticated;
 
+-- ===== Graffiti-Gästebuch (Dulidan Web): unsichtbare Notizen, Bewertungen und Easter Eggs auf beliebigen Webseiten =====
+-- page = SHA-256 der normalisierten Adresse (nie die Adresse selbst), bucket = erste 4 Zeichen davon.
+-- Gelesen wird je Eimer: der Server erfährt nicht, welche Seite genau man ansieht (65.536 Eimer).
+-- Nur über die Funktionen unten: Tabellen sind direkt weder lesbar noch beschreibbar.
+create table if not exists public.graffiti (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references auth.users on delete cascade,
+  page       text not null check (page ~ '^[0-9a-f]{64}$'),
+  bucket     text not null check (bucket ~ '^[0-9a-f]{4}$'),
+  kind       text not null check (kind in ('note', 'egg', 'rate')),
+  body       text not null default '' check (char_length(body) <= 280),
+  x          real not null default 0.5 check (x between 0 and 1),
+  y          real not null default 0 check (y between 0 and 1),
+  stars      smallint check (stars between 1 and 5),
+  vis        text not null default 'alle' check (vis in ('alle', 'freunde')),
+  hidden     boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists graffiti_bucket on public.graffiti (bucket, created_at desc);
+create unique index if not exists graffiti_rate_once on public.graffiti (user_id, page) where kind = 'rate';
+create table if not exists public.graffiti_reports (
+  gid     bigint not null references public.graffiti on delete cascade,
+  user_id uuid not null references auth.users on delete cascade,
+  primary key (gid, user_id)
+);
+alter table public.graffiti enable row level security;
+alter table public.graffiti_reports enable row level security;
+revoke all on public.graffiti, public.graffiti_reports from anon, authenticated;
+
+create or replace function public.dulidan_graffiti_holen(p_bucket text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Nicht angemeldet'; end if;
+  if p_bucket !~ '^[0-9a-f]{4}$' then raise exception 'Eimer ungültig'; end if;
+  return coalesce((select jsonb_agg(x order by x->>'at' desc) from (
+    select jsonb_build_object('id', g.id, 'page', g.page, 'kind', g.kind, 'body', g.body, 'x', g.x, 'y', g.y, 'stars', g.stars,
+      'vis', g.vis, 'at', g.created_at, 'name', coalesce(p.name, ''), 'color', p.color, 'role', r.role, 'mine', g.user_id = me,
+      'friend', exists (select 1 from public.friends f where f.status = 'accepted' and ((f.a = me and f.b = g.user_id) or (f.b = me and f.a = g.user_id)))) x
+    from public.graffiti g
+    left join public.profiles p on p.id = g.user_id
+    left join public.roles r on r.user_id = g.user_id
+    where g.bucket = p_bucket and (not g.hidden or g.user_id = me)
+      and (g.vis = 'alle' or g.user_id = me or exists (select 1 from public.friends f where f.status = 'accepted' and ((f.a = me and f.b = g.user_id) or (f.b = me and f.a = g.user_id))))
+    order by g.created_at desc limit 600) t), '[]'::jsonb);
+end $$;
+
+create or replace function public.dulidan_graffiti_schreiben(p_page text, p_kind text, p_body text, p_x real, p_y real, p_stars int, p_vis text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); n int; nid bigint;
+begin
+  if me is null then raise exception 'Nicht angemeldet'; end if;
+  if p_page !~ '^[0-9a-f]{64}$' then return jsonb_build_object('ok', false, 'error', 'Seite ungültig'); end if;
+  if p_kind not in ('note', 'egg', 'rate') then return jsonb_build_object('ok', false, 'error', 'Art ungültig'); end if;
+  if p_kind <> 'rate' and char_length(trim(coalesce(p_body, ''))) = 0 then return jsonb_build_object('ok', false, 'error', 'Text fehlt'); end if;
+  select count(*) into n from public.graffiti where user_id = me and created_at > now() - interval '1 hour';
+  if n >= 30 then return jsonb_build_object('ok', false, 'error', 'Höchstens 30 Graffiti pro Stunde'); end if;
+  if p_kind = 'rate' then
+    if p_stars is null or p_stars not between 1 and 5 then return jsonb_build_object('ok', false, 'error', '1 bis 5 Sterne'); end if;
+    delete from public.graffiti where user_id = me and page = p_page and kind = 'rate';
+  end if;
+  insert into public.graffiti (user_id, page, bucket, kind, body, x, y, stars, vis)
+    values (me, p_page, substr(p_page, 1, 4), p_kind, left(coalesce(p_body, ''), 280), least(1, greatest(0, coalesce(p_x, 0.5))), least(1, greatest(0, coalesce(p_y, 0))),
+      case when p_kind = 'rate' then p_stars end, case when p_vis = 'freunde' then 'freunde' else 'alle' end)
+    returning id into nid;
+  return jsonb_build_object('ok', true, 'id', nid);
+end $$;
+
+create or replace function public.dulidan_graffiti_loeschen(p_id bigint) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.graffiti where id = p_id and user_id = auth.uid();
+end $$;
+
+-- Melden: ab 3 verschiedenen Meldungen wird ein Graffiti für alle außer dem Verfasser ausgeblendet
+create or replace function public.dulidan_graffiti_melden(p_id bigint) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Nicht angemeldet'; end if;
+  insert into public.graffiti_reports (gid, user_id) select p_id, me where exists (select 1 from public.graffiti where id = p_id and user_id <> me) on conflict do nothing;
+  update public.graffiti set hidden = true where id = p_id and (select count(*) from public.graffiti_reports where gid = p_id) >= 3;
+end $$;
+
+revoke execute on function public.dulidan_graffiti_holen(text), public.dulidan_graffiti_schreiben(text, text, text, real, real, int, text),
+  public.dulidan_graffiti_loeschen(bigint), public.dulidan_graffiti_melden(bigint) from public, anon;
+grant execute on function public.dulidan_graffiti_holen(text), public.dulidan_graffiti_schreiben(text, text, text, real, real, int, text),
+  public.dulidan_graffiti_loeschen(bigint), public.dulidan_graffiti_melden(bigint) to authenticated;
+
 -- ===== Vorlage für eigene Tabellen einer App (Beispiel: Dulidan Music) =====
 -- Jede neue Tabelle MUSS Zeilen-Sicherheit haben, sonst kann jeder mit dem öffentlichen Schlüssel alles lesen.
 -- Zum Benutzen: Kommentarzeichen entfernen, Namen anpassen, im SQL Editor ausführen.

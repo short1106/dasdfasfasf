@@ -56,3 +56,20 @@ body.racing .racebar{height:40px;background:linear-gradient(90deg,rgba(129,34,18
 .rc-last{margin-top:16px}
 .rc-last li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:13px}
 .rc-last ol{list-style:none;margin:6px 0 0;padding:0}
+
+/* ---------- Graffiti-Gästebuch (Panel) ---------- */
+.gf-stars{display:flex;gap:4px;margin:6px 0 2px}
+.gf-stars button{all:unset;cursor:pointer;font-size:30px;line-height:1;color:rgba(255,255,255,.18);transition:transform .25s var(--spring),color .2s,text-shadow .2s}
+.gf-stars button.on,.gf-stars button.hov{color:#ffe27a;text-shadow:0 0 16px rgba(255,226,122,.8)}
+.gf-stars button:hover{transform:scale(1.25) rotate(-8deg)}
+.gf-acts{display:flex;gap:8px;margin:14px 0 6px}
+.gf-acts .btn{flex:1}
+.gf-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.gf-n{all:unset;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(var(--mag-rgb),.22)}
+.gf-n:hover{border-color:var(--pink);background:rgba(var(--mag-rgb),.1)}
+.gf-n b{font-size:12.5px}
+.gf-n em{font-style:normal;font-size:9px;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.08);letter-spacing:.1em}
+.gf-n em.fr{background:rgba(61,220,151,.18);color:#3ddc97}
+.gf-n span{flex-basis:100%;font-size:13px;color:var(--text)}
+.gf-n small{font-size:9.5px;color:var(--dim)}
+#btnGraffiti.on{color:var(--pink)}

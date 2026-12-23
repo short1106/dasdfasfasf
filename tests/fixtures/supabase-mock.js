@@ -14,7 +14,37 @@ const status = new Map();     /* userId|app → {app, state, at} */
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => { let c; do { c = ''; for (let i = 0; i < 8; i++) c += ALPHA[crypto.randomInt(31)]; } while ([...codes.values()].includes(c)); return c; };
 const nameOf = id => { const p = profiles.get(id); if (p && p.name) return p.name; const u = [...users.values()].find(x => x.id === id); return (u && u.meta && u.meta.name) || ''; };
+const graffiti = [];         /* {id, user_id, page, bucket, kind, body, x, y, stars, vis, hidden, at} */
+const reports = new Map();    /* gid → Set(uid) */
+let gid = 0;
+const isFriend = (a, b) => [...friends.values()].some(f => f.status === 'accepted' && ((f.a === a && f.b === b) || (f.a === b && f.b === a)));
 function rpc(fn, uid, j) {
+  /* Graffiti wie supabase/schema.sql: Lesen je Eimer, Sichtbarkeit alle/freunde, Bremse 30/h, ab 3 Meldungen ausgeblendet */
+  if (fn === 'dulidan_graffiti_holen') {
+    if (!/^[0-9a-f]{4}$/.test(j.p_bucket || '')) return { __err: 'Eimer ungültig' };
+    return graffiti.filter(g => g.bucket === j.p_bucket && (!g.hidden || g.user_id === uid) && (g.vis === 'alle' || g.user_id === uid || isFriend(uid, g.user_id)))
+      .sort((x, y) => (x.at < y.at ? 1 : -1)).slice(0, 600)
+      .map(g => ({ id: g.id, page: g.page, kind: g.kind, body: g.body, x: g.x, y: g.y, stars: g.stars, vis: g.vis, at: g.at, name: nameOf(g.user_id), color: null, role: roles.get(g.user_id) || null, mine: g.user_id === uid, friend: isFriend(uid, g.user_id) }));
+  }
+  if (fn === 'dulidan_graffiti_schreiben') {
+    if (!/^[0-9a-f]{64}$/.test(j.p_page || '')) return { ok: false, error: 'Seite ungültig' };
+    if (!['note', 'egg', 'rate'].includes(j.p_kind)) return { ok: false, error: 'Art ungültig' };
+    if (j.p_kind !== 'rate' && !String(j.p_body || '').trim()) return { ok: false, error: 'Text fehlt' };
+    if (graffiti.filter(g => g.user_id === uid && Date.now() - Date.parse(g.at) < 3600e3).length >= 30) return { ok: false, error: 'Höchstens 30 Graffiti pro Stunde' };
+    if (j.p_kind === 'rate') {
+      if (!(j.p_stars >= 1 && j.p_stars <= 5)) return { ok: false, error: '1 bis 5 Sterne' };
+      for (let i = graffiti.length - 1; i >= 0; i--) if (graffiti[i].user_id === uid && graffiti[i].page === j.p_page && graffiti[i].kind === 'rate') graffiti.splice(i, 1);
+    }
+    const c = v => Math.min(1, Math.max(0, Number(v) || 0));
+    graffiti.push({ id: ++gid, user_id: uid, page: j.p_page, bucket: j.p_page.slice(0, 4), kind: j.p_kind, body: String(j.p_body || '').slice(0, 280), x: c(j.p_x ?? 0.5), y: c(j.p_y), stars: j.p_kind === 'rate' ? j.p_stars : null, vis: j.p_vis === 'freunde' ? 'freunde' : 'alle', hidden: false, at: new Date().toISOString() });
+    return { ok: true, id: gid };
+  }
+  if (fn === 'dulidan_graffiti_loeschen') { const i = graffiti.findIndex(g => g.id === Number(j.p_id) && g.user_id === uid); if (i >= 0) graffiti.splice(i, 1); return null; }
+  if (fn === 'dulidan_graffiti_melden') {
+    const g = graffiti.find(x => x.id === Number(j.p_id));
+    if (g && g.user_id !== uid) { const r = reports.get(g.id) || new Set(); r.add(uid); reports.set(g.id, r); if (r.size >= 3) g.hidden = true; }
+    return null;
+  }
   const pair = (x, y) => friends.get(x + '|' + y);
   if (fn === 'dulidan_freund_anfragen') {
     const code = String(j.p_code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -58,6 +88,7 @@ http.createServer((req, res) => {
     if (u.pathname === '/__role') { const x = users.get(u.searchParams.get('email')); if (x) roles.set(x.id, u.searchParams.get('role')); return send(res, 200, { ok: !!x }); }
     /* Test-Haken: Status eines Kontos von außen setzen (z. B. „Max hört in Dulidan Music“) */
     if (u.pathname === '/__status') { const x = users.get(u.searchParams.get('email')); if (x) status.set(x.id + '|' + u.searchParams.get('app'), { app: u.searchParams.get('app'), state: JSON.parse(u.searchParams.get('state') || '{}'), at: new Date(Date.now() - Number(u.searchParams.get('ago') || 0) * 1000).toISOString() }); return send(res, 200, { ok: !!x }); }
+    if (u.pathname === '/__graffiti') return send(res, 200, graffiti);
     if (u.pathname === '/__dump') return send(res, 200, { users: [...users.values()].map(x => ({ email: x.email, pw: x.pw })), vault: [...vault.values()], profiles: [...profiles.values()] });
     if (!req.headers.apikey) return send(res, 401, { message: 'No API key found in request' });
     let j = null; try { j = body ? JSON.parse(body) : null; } catch {}
@@ -101,6 +132,7 @@ http.createServer((req, res) => {
     if (u.pathname.startsWith('/rest/v1/rpc/') && req.method === 'POST') {
       const out = rpc(u.pathname.slice(13), uid, j || {});
       if (out === undefined) return send(res, 404, { message: 'Could not find the function' });
+      if (out && out.__err) return send(res, 400, { message: out.__err });
       return out === null ? send(res, 204) : send(res, 200, out);
     }
     if (u.pathname === '/rest/v1/status' && req.method === 'POST') {
