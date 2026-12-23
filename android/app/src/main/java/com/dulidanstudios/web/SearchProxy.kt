@@ -91,7 +91,7 @@ object SearchProxy {
         try {
             val c = target.openConnection() as HttpURLConnection
             /* GDELT braucht für Länder-Abfragen oft länger */
-            c.connectTimeout = 8000; c.readTimeout = if (target.host == "api.gdeltproject.org") 25000 else 9000
+            c.connectTimeout = 8000; c.readTimeout = if (target.host == "api.gdeltproject.org" || target.host == "api.openligadb.de") 25000 else 9000
             c.setRequestProperty("User-Agent", if (target.host in OSM) appUa(ctx) else ua)
             c.setRequestProperty("Accept-Language", "de-DE,de;q=0.9,en;q=0.6")
             if (target.host.endsWith("duckduckgo.com")) c.setRequestProperty("Referer", "https://duckduckgo.com/")

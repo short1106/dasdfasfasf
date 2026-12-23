@@ -107,7 +107,7 @@ http.createServer((req, rsp) => {
       let mm;
       if ((mm = /^\/api\.openligadb\.de\/getmatchdata\/(bl[123])$/.exec(u.pathname))) return J(league(mm[1]).out.filter(m => m.group.groupOrderID === 11));
       if ((mm = /^\/api\.openligadb\.de\/getmatchdata\/(bl[123])\/\d{4}$/.exec(u.pathname))) return J(league(mm[1]).out);
-      if ((mm = /^\/api\.openligadb\.de\/getbltable\/(bl[123])\/\d{4}$/.exec(u.pathname))) return J(table(mm[1]));
+      if ((mm = /^\/api\.openligadb\.de\/getbltable\/(bl[123])\/\d{4}$/.exec(u.pathname))) return process.env.DW_MOCK_NOTABLE ? J([]) : J(table(mm[1]));
       /* Torjubel-Test: laufendes BVB-Spiel, jedes GET /__goal erhöht den BVB-Stand */
       if (u.pathname === '/api.openligadb.de/getmatchesbyteam/Dortmund/1/1') {
         const T1 = { teamId: 101, teamName: 'Borussia Dortmund', shortName: 'Dortmund' }, T2 = { teamId: 104, teamName: 'FC Schalke 04', shortName: 'Schalke' };

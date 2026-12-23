@@ -53,7 +53,7 @@ const PROXY_HOSTS = new Set(['html.duckduckgo.com', 'lite.duckduckgo.com', 'duck
   'api.gdeltproject.org', 'news.google.com',
   'opensky-network.org']);   /* Maps: echte Flugzeuge (OpenSky) */   /* Maps: News pro Land (GDELT, Ausweich Google-News-RSS) */
 /* GDELT braucht für Länder-Abfragen oft länger als 9 s */
-const SLOW_HOSTS = new Set(['api.gdeltproject.org']);
+const SLOW_HOSTS = new Set(['api.gdeltproject.org', 'api.openligadb.de']);
 const OSM_HOSTS = new Set(['photon.komoot.io', 'routing.openstreetmap.de']);
 let proxySes = null;
 /* Eigene Session im Speicher: kein Werbeblocker dazwischen, keine Cookies der Webseiten */

@@ -278,6 +278,29 @@ function unit(a) {
 
 /* ===================== Fußball (OpenLigaDB) ===================== */
 const season = () => { const d = new Date(); return d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1; };
+/* Tabelle aus allen Spielen der Saison selbst rechnen: Ausweg, wenn getbltable leer ist, hängt oder ausfällt */
+function tableFromMatches(all) {
+  const T = new Map(), row = t => { if (!T.has(t.teamId)) T.set(t.teamId, { teamInfoId: t.teamId, teamName: t.teamName, shortName: t.shortName, teamIconUrl: t.teamIconUrl, points: 0, goals: 0, opponentGoals: 0, matches: 0, won: 0, draw: 0, lost: 0, goalDiff: 0 }); return T.get(t.teamId); };
+  for (const m of all || []) {
+    if (!m.team1 || !m.team2) continue;
+    const a = row(m.team1), b = row(m.team2);
+    if (!m.matchIsFinished) continue;
+    const s = score(m); if (!s) continue;
+    a.matches++; b.matches++; a.goals += s[0]; a.opponentGoals += s[1]; b.goals += s[1]; b.opponentGoals += s[0];
+    if (s[0] > s[1]) { a.points += 3; a.won++; b.lost++; } else if (s[0] < s[1]) { b.points += 3; b.won++; a.lost++; } else { a.points++; b.points++; a.draw++; b.draw++; }
+  }
+  const out = [...T.values()];
+  out.forEach(r => { r.goalDiff = r.goals - r.opponentGoals; });
+  return out.sort((x, y) => y.points - x.points || y.goalDiff - x.goalDiff || y.goals - x.goals || String(x.teamName).localeCompare(String(y.teamName)));
+}
+/* Offizielle Tabelle mit einem zweiten Versuch, sonst selbst gerechnet */
+async function leagueTable(lg) {
+  for (let i = 0; i < 2; i++) {
+    try { const t = await get(`https://api.openligadb.de/getbltable/${lg}/${season()}`); if (Array.isArray(t) && t.length) return t; } catch {}
+  }
+  try { const t = tableFromMatches(await get(`https://api.openligadb.de/getmatchdata/${lg}/${season()}`)); if (t.length) { t.computed = true; return t; } } catch {}
+  return [];
+}
 function score(m) {
   const goals = m.goals || [];
   const fin = (m.matchResults || []).find(r => r.resultTypeID === 2) || (m.matchResults || []).slice().sort((x, y) => (y.resultOrderID || 0) - (x.resultOrderID || 0))[0];
@@ -383,7 +406,7 @@ async function league({ league: start }) {
   const el = card('fx lg', '// FUSSBALL · BUNDESLIGA', tabs, seg, body, foot('OPENLIGADB · SAISON ' + season() + '/' + String(season() + 1).slice(2)));
   const cache = {};
   const load = async (key, url) => (cache[key] ||= get(url).catch(e => { delete cache[key]; throw e; }));
-  const tableOf = l => load('t' + l, `https://api.openligadb.de/getbltable/${l}/${season()}`).catch(() => []);
+  const tableOf = l => (cache['t' + l] ||= leagueTable(l).then(t => { if (!t.length) delete cache['t' + l]; return t; }));
   const paint = () => {
     tabs.replaceChildren(...Object.keys(LEAGUES).map((k, i) => h('button', { class: k === lg ? 'on' : '', onclick: () => { if (lg !== k) { lg = k; render(); } } }, h('b', {}, String(i + 1) + '.'), k === 'bl3' ? ' LIGA' : ' BUNDESLIGA')));
     seg.replaceChildren(...[['live', 'SPIELTAG & TABELLE'], ['prog', '✦ PROGNOSE']].map(([k, t]) => h('button', { class: k === view ? 'on' : '', onclick: () => { if (view !== k) { view = k; render(); } } }, t)));
@@ -398,7 +421,7 @@ async function league({ league: start }) {
     if (!put(my,
       h('div', { class: 'fx-head' }, h('h2', {}, LEAGUES[lg][0]), h('span', { class: 'mono' + (live ? ' live' : '') }, live ? '● LIVE · ' + (md || '') : (md || '').toUpperCase())),
       h('ul', { class: 'fx-ms' }, matches.slice().sort((a, b) => Date.parse(a.matchDateTimeUTC) - Date.parse(b.matchDateTimeUTC)).map(m => matchRow(m))),
-      ...(Array.isArray(table) && table.length ? tableEl(table, lg) : []))) return;
+      ...(Array.isArray(table) && table.length ? [h('div', { class: 'fx-sec mono' }, 'TABELLE' + (table.computed ? ' · AUS DEN ERGEBNISSEN GERECHNET' : '')), ...tableEl(table, lg)] : [h('p', { class: 'fx-none' }, 'Tabelle kam gerade nicht an.')]))) return;
     /* Live: jede Minute frisch, solange die Karte zu sehen ist */
     clearInterval(timer);
     if (live) timer = setInterval(() => { if (!el.isConnected) return clearInterval(timer); if (!document.hidden && view === 'live') renderLive(seq, true).catch(() => {}); }, 60000);
@@ -457,7 +480,7 @@ async function team({ filter, name }) {
     const mine = m => [m.team1, m.team2].find(t => t && (t.teamName || '').includes(filter));
     const me = mine(ms[ms.length - 1]) || {}, lgShort = (ms.find(m => /bl[123]/.test(m.leagueShortcut || '')) || {}).leagueShortcut;
     let tbl = null, pos = null;
-    if (lgShort) try { const t = await get(`https://api.openligadb.de/getbltable/${lgShort}/${season()}`); const i = t.findIndex(r => r.teamInfoId === me.teamId); if (i >= 0) { pos = i + 1; tbl = t.slice(Math.max(0, i - 2), i + 3).map((r, k) => ({ ...r, _p: Math.max(0, i - 2) + k + 1 })); } } catch {}
+    if (lgShort) try { const t = await leagueTable(lgShort); const i = t.findIndex(r => r.teamInfoId === me.teamId); if (i >= 0) { pos = i + 1; tbl = t.slice(Math.max(0, i - 2), i + 3).map((r, k) => ({ ...r, _p: Math.max(0, i - 2) + k + 1 })); } } catch {}
     /* Form: S/U/N der letzten Spiele */
     const form = past.map(m => { const s = score(m) || [0, 0], home = (m.team1 || {}).teamId === me.teamId, d = home ? s[0] - s[1] : s[1] - s[0]; return h('i', { class: d > 0 ? 'w' : d < 0 ? 'l' : 'd' }, d > 0 ? 'S' : d < 0 ? 'N' : 'U'); });
     const el = card('fx team', '// FUSSBALL · VEREIN',
