@@ -343,3 +343,5 @@ body.orbit .tab-glow{opacity:.3!important}
 .ov-grp.collapsed{border-style:dashed}
 /* Lautstärke der Hintergrundmusik */
 .vol{width:100%;margin:10px 0 4px;accent-color:var(--pink);cursor:pointer}
+.pet-name{width:150px;height:30px;padding:0 10px;border-radius:9px;border:1px solid var(--line,rgba(255,255,255,.1));background:rgba(255,255,255,.05);color:var(--txt,#efeaf7);font:600 13px/1 var(--sans,"Space Grotesk");outline:none}
+.pet-name:focus{border-color:var(--pink)}

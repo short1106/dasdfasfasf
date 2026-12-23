@@ -26,6 +26,7 @@
       "main.js",
       "preload.js",
       "tab-preload.js",
+      "pet-preload.js",
       "package.json",
       "main/**/*",
       "ui/**/*",

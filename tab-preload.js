@@ -662,3 +662,13 @@ if (TOP) {
   ipcRenderer.on('af:remote-key', (_, k) => { if (k === 'close') closeMenu(); else menuKey(k); });
 }
 addEventListener('scroll', () => { closeMenu(); }, { passive: true, capture: true });
+
+/* ===== Soundpacks: nur die Art des Tastendrucks melden (Taste/Leer/Enter/Löschen/Klick), nie welche Taste ===== */
+let kbOn = false;
+ipcRenderer.on('kb:on', (_, on) => { kbOn = !!on; });
+addEventListener('keydown', e => {
+  if (!kbOn || !e.isTrusted || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key === ' ' ? 's' : e.key === 'Enter' ? 'e' : (e.key === 'Backspace' || e.key === 'Delete') ? 'b' : (e.key && e.key.length === 1 ? 'k' : '');
+  if (k) ipcRenderer.send('kb', k);
+}, true);
+addEventListener('pointerdown', e => { if (kbOn && e.isTrusted && e.button === 0) ipcRenderer.send('kb', 'c'); }, true);

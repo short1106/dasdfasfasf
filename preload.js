@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('dulidan', {
   together: (op, arg) => ipcRenderer.invoke('together', op, arg),
   friends: (op, arg) => ipcRenderer.invoke('friends', op, arg),
   wrapped: () => ipcRenderer.invoke('wrapped'),
+  pet: cfg => ipcRenderer.invoke('pet', cfg),
+  keysound: on => ipcRenderer.invoke('keysound', !!on),
   update: { state: call('update:state'), install: call('update:install') },
   disco: { start: call('disco:start'), stop: call('disco:stop') },
   autostart: { get: call('autostart:get'), set: call('autostart:set') },

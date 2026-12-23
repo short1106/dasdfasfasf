@@ -19,6 +19,7 @@ const account = require('./main/account.js');
 const timetravel = require('./main/timetravel.js');
 const together = require('./main/together.js');
 const friends = require('./main/friends.js');
+const pet = require('./main/pet.js');
 const { pageMenu } = require('./main/contextmenu.js');
 
 const ROOT = __dirname;
@@ -147,6 +148,7 @@ function serveApp(ses) {
 /* ===== Zustand ===== */
 let win = null, webSes = null, incoSes = null, lastSnip = null;
 const tabs = new Map();
+let kbOn = false;   /* Soundpacks auch in Webseiten */
 /* Kennungen: normal Chrome (ohne „Electron“), auf Google-Anmeldeseiten Firefox (auf Wunsch des Nutzers, damit die Anmeldung geht) */
 const FIREFOX_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0';
 const isGoogleLogin = u => /^https:\/\/accounts\.(google|youtube)\.com\//i.test(u || '');
@@ -214,7 +216,7 @@ function tabState(t) {
 }
 
 function wire(t, wc) {
-  const push = () => { if (!wc.isDestroyed()) ui('tab', tabState(t)); if (t.id === activeId) together.refresh(); };
+  const push = () => { if (!wc.isDestroyed()) ui('tab', tabState(t)); if (t.id === activeId) { together.refresh(); pet.loading(!wc.isDestroyed() && wc.isLoading()); } };
   wc.on('page-title-updated', push);
   wc.on('did-start-loading', push);
   wc.on('did-stop-loading', push);
@@ -242,7 +244,7 @@ function wire(t, wc) {
       ui('nav-start', { id: t.id, url: d.url });
     }
   });
-  wc.on('dom-ready', () => { ui('dom-ready', { id: t.id }); if (t.id === activeId) together.refresh(); });
+  wc.on('dom-ready', () => { ui('dom-ready', { id: t.id }); if (t.id === activeId) together.refresh(); if (kbOn) wc.send('kb:on', true); });
   wc.on('did-fail-load', (_, code, desc, url, isMain) => {
     if (!isMain || code === -3) return;
     t.failedUrl = url;
@@ -279,10 +281,18 @@ function wire(t, wc) {
     if (e.senderFrame === wc.mainFrame) { t.readY = Number(y) || 0; t.readH = Number(hgt) || 0; t.readUrl = wc.getURL(); }
     if (t.id === activeId) ui('scroll', { id: t.id, p: Number(p) || 0 });
   });
+  /* Soundpacks: die Seite meldet nur die Art des Tastendrucks; höchstens 40 pro Sekunde, nur vom aktiven Tab */
+  wc.ipc.on('kb', (_, k) => {
+    if (process.env.DW_DEBUG) console.log('kb', k, kbOn, t.id, activeId);
+    if (!kbOn || t.id !== activeId || typeof k !== 'string' || !/^[ksebc]$/.test(k)) return;
+    const now = Date.now(); if (now - (t.kbAt || 0) < 25) return; t.kbAt = now;
+    ui('kb', { k });
+  });
   wc.ipc.on('audio', (_, a) => {
     if (!Array.isArray(a) || a.length < 4 || a.length > 5) return;
     const [b, m, hi, l, k = 0] = a.map(v => Math.min(1, Math.max(0, Number(v) || 0)));
     ui('audio', { id: t.id, b, m, h: hi, l, k });
+    if (t.id === activeId) pet.audio(b, k);
   });
   /* Disko-Modus: Lyrics holt der Main-Prozess (nur Titel/Künstler/Länge kommen aus der Seite) */
   wc.ipc.handle('lyrics', (e, info) => {
@@ -469,6 +479,7 @@ async function showView(id, mode, focus, accent) {
   viewVisible = true;
   layout();
   together.refresh();
+  pet.loading(t.view.webContents.isLoading());
   if (focus) t.view.webContents.focus();
   return true;
 }
@@ -750,6 +761,8 @@ function ipc() {
   h('together', (op, arg) => together.api(String(op), arg));
   h('friends', (op, arg) => friends.api(String(op), arg));
   /* Wrapped: Zahlen, die nur der Main kennt (Zeitreise-Stände, Freunde) */
+  h('pet', c => pet.config(c));
+  h('keysound', on => { kbOn = !!on; for (const t of tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) t.view.webContents.send('kb:on', kbOn); return kbOn; });
   h('wrapped', async () => ({ ...timetravel.stats(), friends: (await friends.api('state')).friends.filter(f => f.status === 'accepted').length }));
   h('update:state', () => ({ ...updater.current(), current: app.getVersion() }));
   h('update:install', () => updater.install());
@@ -942,6 +955,7 @@ app.whenReady().then(() => {
     changed: state => ui('adblock', { state })
   });
   createWindow();
+  pet.init({ win, root: ROOT, openSettings: () => { if (win) { win.focus(); ui('shortcut', { name: 'pet' }); } } });
   updater.init(app, s => ui('update', s));
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });

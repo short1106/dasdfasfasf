@@ -29,6 +29,8 @@ import { initTogether, togetherCommands } from './together.js';
 import { initFriends, friendsCommands, openFriends } from './friends.js';
 import { initWrapped, openWrapped } from './wrapped.js';
 import { initStats, bump } from './stats.js';
+import { initPet, petCommands } from './petui.js';
+import { initKeySound, onPageKey, PACKS, previewPack } from './keysound.js';
 
 const body = document.body, homeEl = $('#home');
 const omniInput = $('#omniInput'), bigInput = $('#bigInput'), omniForm = $('#omni'), bigForm = $('#bigbar');
@@ -554,6 +556,7 @@ const ACTIONS = {
   'prev-tab': () => cycle(-1),
   reload: () => reload(active),
   settings: () => openPanel('settings', $('#btnSettings')),
+  pet: async () => { await openPanel('settings', $('#btnSettings')); setTimeout(() => document.getElementById('setPet')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350); },
   downloads: () => openPanel('downloads', $('#btnDl')),
   bookmark: toggleStar,
   fullscreen: () => api.win.fullscreen(),
@@ -624,6 +627,8 @@ const COMMANDS = () => [
   ...accountCommands(),
   ...togetherCommands(),
   ...friendsCommands(),
+  ...petCommands(),
+  ...PACKS.map(([k, n]) => ({ icon: 'sound', name: 'Soundpack: ' + n.charAt(0) + n.slice(1).toLowerCase(), key: '', run: () => { setSetting('soundpack', k); if (k !== 'aus') previewPack(k === 'auto' ? undefined : k); toast(k === 'aus' ? 'Soundpack aus' : '♪ Soundpack ' + n); } })),
   { icon: 'wrapped', name: 'Dulidan Wrapped ' + new Date().getFullYear() + ' · dein Jahr im Netz', key: '', run: () => openWrapped() }
 ];
 function setAnim(v) { setSetting('anim', v); toast('Animationen: ' + v.toUpperCase()); }
@@ -765,6 +770,7 @@ api.on(e => {
       if (t === active) { toast('Tab abgestürzt – wird neu geladen'); activate(t); }
       break;
     case 'audio': feedAudio(e); break;
+    case 'kb': onPageKey(e.k); break;
   }
 });
 
@@ -922,6 +928,8 @@ async function start() {
   initCalc();
   initPanels({ newTab: () => newTab(), group: () => openGroupMenu(active), incognito: () => ACTIONS.incognito(), snip: () => ACTIONS.snip(), watch: () => ACTIONS.watch(), overview: () => ov.open(), passwords: () => ACTIONS.passwords(), wallet: () => ACTIONS.wallet(), calc: () => ACTIONS.calc(), translate: () => ACTIONS.translate(), maps: () => ACTIONS.maps(), palette: q => pal.open(q), downloads: ACTIONS.downloads, settings: ACTIONS.settings, replayBoot, autostart: async on => { const r = await api.autostart.set(on); if (r && r.ok === false) toast(r.msg); else toast(on ? 'Dulidan Web startet jetzt mit Windows' : 'Autostart aus'); }, clearHistory: () => { clearHistory(); toast('Verlauf gelöscht'); }, quit, toast });
   initStats();
+  initKeySound();
+  initPet();
   initFriends({ account: () => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) activate(ex); else newTab(ACCOUNT_PAGE); }, openTogether: () => openPanel('together', $('#btnTogether')) });
   initWrapped({ name: () => { const a = accountState(); return (a && a.user && a.user.name) || ''; } });
   initTogether({ go: url => (active && !active.incognito ? go(active, url) : newTab(url)), account: () => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) activate(ex); else newTab(ACCOUNT_PAGE); }, toast });

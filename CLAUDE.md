@@ -245,6 +245,16 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
 - Palette „Dulidan Wrapped …“, im Dezember/Januar Chip `#wrChip` oben auf der Startseite. Test in `tests/e2e/friends.js`.
 - **Android:** eigene WebView-Ebene `https://dulidan.search/wrapped/index.html` (`shared/wrapped/`, klassisches Skript, gleiche Folien ohne Musik-Folie), Brücke `DwW` nur dort (`data/save/share/close/haptic`), `wrapped/` steht **nicht** in `SearchProxy.FILES`. Daten aus `Wrapped.kt`: Verlauf dieses Jahres, Lesezeichen, `Store.bump/stats` (`stats_<jahr>`: tabs, searches, rooms), `TimeTravel.yearStats`, `Friends.count()`. Karte → MediaStore `Pictures/Dulidan` (ab Android 10), Teilen per `ACTION_SEND`. Zurück-Taste = Folie zurück. Menü-Kachel „✦ Wrapped“.
 
+### 3.14 Tastatur-Soundpacks (Desktop)
+- `ui/js/keysound.js`, Einstellungen → „Tastatur-Soundpack“, Palette „Soundpack: …“. Packs: aus, Wie Design (dulidan → Raumschiff, japan → Koto, russland → Glöckchen, kasachstan → Dombra), Mechanisch, Arcade, Raumschiff, Koto 和, Glöckchen, Dombra. Alles live per Web Audio (Rauschen, Töne, Glocken, Karplus-Strong), keine Dateien. Arten: Taste, Leer, Enter, Löschen, Klick.
+- In Webseiten (Schalter „Auch beim Tippen auf Webseiten“): `tab-preload.js` meldet **nur die Art** (`kb` mit `k|s|e|b|c`), nie welche Taste; Main nimmt nur den aktiven Tab, 25 ms Sperre, `ui('kb')`. Main schaltet per `kb:on` an alle Tabs. Zähler `html[data-ks]` für Tests.
+
+### 3.15 Dulidan-Haustier (Desktop)
+- Eigenes durchsichtiges Fenster (`main/pet.js`, Kind von `win`, ohne Fokus, `setIgnoreMouseEvents(…, {forward})`, nur Figur/Blase fangen Klicks), Preload `pet-preload.js` (**steht in `package.json` files**), Seite `ui/pet/` (Gehirn `pet.js`, klassisches Skript). Steht unten am Fensterrand, folgt dem Fenster, im Vollbild/Disko weg.
+- Pixel-Figur 18×18 aus Code mit automatischem Umriss, Arten blob/katze/drache/roboter/geist/fuchs in Akzentfarben. Zustände sitzen, laufen, tanzen (Kicks vom aktiven Tab über `pet.audio`), schlafen (aktiver Tab lädt > 0,6 s oder System 2 min untätig), hüpfen. Klick = Spruch, ziehen = verschieben, Doppelklick = Einstellungen.
+- Pausen-Erinnerung: Main schickt `powerMonitor.getSystemIdleTime()` (20 s, Test `DW_PET_IDLE_EVERY`); ≥ 5 min untätig = Pause gemacht. Nach `petBreak` Minuten am Stück Blase „20 S PAUSE“ (Countdown) / „SPÄTER“ (15 min).
+- Einstellungen `pet`, `petKind`, `petName`, `petBreak` (`ui/js/petui.js` → IPC `pet`). Test `tests/e2e/petsound.js` (auch Soundpacks).
+
 ### 3.9 Dulidan Maps `shared/maps/` (Desktop)
 - **Aufruf:** `maps …` in der Adressleiste. Der Shortcut zeigt jetzt auf Dulidan Maps statt Google Maps, ebenso die Startseiten-Karte „Dulidan Maps“, Palette und Menü. Die Adressleiste zeigt „Maps · ort“.
 - **Karte:** MapLibre GL **5.24** (bewusst die 5er-Reihe, Version 6 ist neu). Main liefert sie unter `/vendor/maplibre/` aus.

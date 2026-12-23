@@ -4,6 +4,8 @@ import { $, $$, h, icon, api, anim, hostOf } from './util.js';
 import { settings, setSetting, ENGINES, ACCENTS, deriveAccent } from './settings.js';
 import { hold, release } from './view.js';
 import { sfx } from './sound.js';
+import { PACKS, previewPack, packNow } from './keysound.js';
+import { PET_KINDS, PET_BREAKS } from './petui.js';
 
 const scrim = $('#scrim');
 let current = null, ctx = null;
@@ -50,10 +52,10 @@ export function closePanel(swap = false) {
 export const panelOpen = () => current;
 
 /* ===== Einstellungen ===== */
-function seg(key, opts, wrap = false) {
+function seg(key, opts, wrap = false, after) {
   const box = h('div', { class: 'seg' + (wrap ? ' wrap' : '') }, h('i', { class: 'seg-ind' }));
   for (const [v, label] of opts) {
-    box.appendChild(h('button', { class: 'fx' + (settings[key] === v ? ' on' : ''), dataset: { v }, onclick: () => { setSetting(key, v); markSeg(box, v); } }, label));
+    box.appendChild(h('button', { class: 'fx' + (settings[key] === v ? ' on' : ''), dataset: { v }, onclick: () => { setSetting(key, v); markSeg(box, v); after && after(v); } }, label));
   }
   requestAnimationFrame(() => markSeg(box, settings[key], true));
   return box;
@@ -94,6 +96,16 @@ function buildSettings() {
       h('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(settings.musicVol ?? 0.45), class: 'vol', 'aria-label': 'Lautstärke Hintergrundmusik', oninput: e => setSetting('musicVol', +e.target.value) }),
       h('div', { class: 'set-d' }, 'Dulidan: DULIDAN ANTHEM · Japan: SAKURA NO KAZE · Russland: DULIDAN KAZACHOK (aus Dulidanopoly)')),
     section('sound', 'Mikro-Sounds', h('div', { class: 'row' }, h('span', { class: 'set-d', style: 'margin:0' }, 'Klicks, Whooshes und Zerfall hörbar machen'), toggleEl('sound', () => sfx('click')))),
+    section('sound', 'Tastatur-Soundpack', Object.assign(seg('soundpack', PACKS, true, v => { if (v !== 'aus') previewPack(packNow()); }), { id: 'segPack' }),
+      h('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(settings.soundpackVol ?? 0.6), class: 'vol', 'aria-label': 'Lautstärke Soundpack', oninput: e => setSetting('soundpackVol', +e.target.value), onchange: () => previewPack(packNow()) }),
+      h('div', { class: 'row' }, h('span', { class: 'set-d', style: 'margin:0' }, 'Auch beim Tippen auf Webseiten'), toggleEl('soundpackPages')),
+      h('div', { class: 'set-d' }, 'Jeder Tastendruck und Klick klingt: mechanische Tastatur, Retro-Arcade, Raumschiff oder passend zum Design (Koto, Glöckchen, Dombra). Webseiten erfahren davon nichts.')),
+    Object.assign(section('d', 'Dulidan-Haustier', h('div', { class: 'row' }, h('span', { class: 'set-d', style: 'margin:0' }, 'Kleiner Begleiter unten am Fensterrand'), toggleEl('pet')),
+      Object.assign(seg('petKind', PET_KINDS, true), { id: 'segPet' }),
+      h('div', { class: 'row' }, h('span', { class: 'set-d', style: 'margin:0' }, 'Name'),
+        h('input', { class: 'pet-name', id: 'petName', value: settings.petName || 'Duli', maxlength: '16', spellcheck: 'false', onchange: e => setSetting('petName', e.target.value.trim().slice(0, 16) || 'Duli') })),
+      h('div', { class: 'set-d' }, 'Pausen-Erinnerung nach so langer Zeit am Stück:'), Object.assign(seg('petBreak', PET_BREAKS), { id: 'segBreak' }),
+      h('div', { class: 'set-d' }, 'Es tanzt zur Musik, schläft ein, wenn eine Seite lädt, und sagt Bescheid, wenn du zu lange vor dem Bildschirm hängst. Ziehen verschiebt es, Klick = Spruch, Doppelklick öffnet diese Einstellungen.')), { id: 'setPet' }),
     section('shield', 'Werbeblocker', h('div', { class: 'row' }, h('span', { class: 'set-d', style: 'margin:0' }, 'Blockiert Werbung und Tracker auf allen Seiten'), toggleEl('adblock'))),
     section('tab', 'Beim Start',
       h('div', { class: 'row' }, h('span', { class: 'set-d', style: 'margin:0' }, 'Offene Tabs wiederherstellen'), toggleEl('restore')),
