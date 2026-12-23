@@ -403,3 +403,12 @@ h3 mark{color:inherit;text-shadow:none}
   .news p{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Such-Kanonen */
+.cn-sep{flex:none;width:1px;margin:9px 6px 12px;background:var(--line,rgba(255,255,255,.14))}
+.cannons{display:flex;gap:4px;flex:none}
+.cannons button{display:flex;align-items:center;gap:6px;padding:10px 11px 13px;font-size:13px;color:var(--dim,#8a83a0);white-space:nowrap;transition:color .25s}
+.cannons button i{font-style:normal;font:700 11px/1 'JetBrains Mono',monospace;display:grid;place-items:center;min-width:18px;height:18px;padding:0 3px;border-radius:6px;background:rgba(255,122,230,.12);color:var(--pink,#ff7ae6);transition:transform .5s var(--elastic,ease)}
+.cannons button:hover{color:var(--text,#efeaf7)}
+.cannons button:hover i{transform:rotate(-14deg) scale(1.15)}
+.cn-shot{position:fixed;z-index:99;pointer-events:none;font:700 13px/1 'JetBrains Mono',monospace;color:#fff;padding:7px 12px;border-radius:999px;background:linear-gradient(100deg,#8122b5,#c020b8);box-shadow:0 0 30px -2px #ff7ae6;white-space:nowrap}
+.cn-spark{position:fixed;z-index:99;pointer-events:none;width:5px;height:5px;border-radius:50%;background:#ffe27a;box-shadow:0 0 8px #ff7ae6}

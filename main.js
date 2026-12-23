@@ -23,6 +23,7 @@ const pet = require('./main/pet.js');
 const race = require('./main/race.js');
 const graffiti = require('./main/graffiti.js');
 const { pageMenu } = require('./main/contextmenu.js');
+const { exportDesign } = require('./main/designexport.js');
 
 const ROOT = __dirname;
 const UI_URL = 'dulidan://app/ui/index.html';
@@ -232,7 +233,7 @@ function wire(t, wc) {
   wc.on('did-navigate-in-page', (_, url, isMain) => { if (isMain) snap(); });
   wc.on('did-navigate', push);
   /* Wettrennen: will-navigate = Klick/Skript in der Seite, tab:navigate = eingetippt, sonst Zurück/Vor */
-  wc.on('will-navigate', () => { t.navHow = 'link'; });
+  wc.on('will-navigate', () => { t.navHow = 'link'; if (t.id === activeId) ui('combo'); });
   /* Graffiti: nach jedem Laden des aktiven Tabs neu einzeichnen (Agent geht beim Laden verloren) */
   wc.on('did-stop-loading', () => { if (t.id === activeId) graffiti.later(); });
   wc.on('did-navigate-in-page', (_, __, isMain) => { if (isMain && t.id === activeId) graffiti.later(); });
@@ -279,6 +280,7 @@ function wire(t, wc) {
       snip: () => { win.webContents.focus(); ui('shortcut', { name: 'snip' }); },
       pip: () => ui('shortcut', { name: 'pip' }),
       watch: () => ui('shortcut', { name: 'watch-pick' }),
+      design: /^https?:/i.test(wc.getURL()) ? () => exportDesign(wc, ui) : null,
       nav: true, inspect: true
     });
     if (m) m.popup({ window: win });
@@ -615,7 +617,7 @@ function wireAutofill(t, wc) {
 }
 
 /* ===== Shortcuts (aus UI und allen Tabs) ===== */
-const FOCUS_UI = new Set(['friends', 'new-tab', 'incognito', 'snip', 'timetravel', 'group', 'focus-omnibox', 'palette', 'settings', 'downloads', 'overview', 'find', 'passwords', 'calc']);  /* 'disco' bleibt im Tab */
+const FOCUS_UI = new Set(['friends', 'new-tab', 'incognito', 'snip', 'timetravel', 'group', 'focus-omnibox', 'palette', 'settings', 'downloads', 'overview', 'find', 'passwords', 'calc', 'piano']);  /* 'disco' bleibt im Tab */
 function keyName(i) {
   const c = i.control || i.meta, k = (i.key || '').toLowerCase();
   if (c && !i.alt) {
@@ -623,6 +625,7 @@ function keyName(i) {
     if (k === 'n' && i.shift) return 'incognito';
     if (k === 'w') return 'close-tab';
     if (k === 'l') return 'focus-omnibox';
+    if (k === 'k' && i.shift) return 'piano';
     if (k === 'k') return 'palette';
     if (k === 'tab') return i.shift ? 'prev-tab' : 'next-tab';
     if (k === 'r' && i.shift) return 'calc';
@@ -811,8 +814,10 @@ function ipc() {
   h('view:hide', () => { viewVisible = false; layout(); if (win) win.webContents.focus(); });
   /* Foto einer Seite; hidden: auch wenn die View gerade versteckt ist (rendert dafür kurz unsichtbar) */
   const snapshot = async (w, width, q = 84) => {
-    let img = await w.capturePage(undefined, { stayHidden: true });
-    if (img.isEmpty()) return null;
+    /* Zeitgrenze: eine View ohne gezeichnete Seite (z. B. nach einem Download-Link in einem neuen Tab) antwortet nie,
+       und dahinter würde sich jeder weitere Seitenwechsel der Oberfläche stauen */
+    let img = await Promise.race([w.capturePage(undefined, { stayHidden: true }), new Promise(r => setTimeout(r, 1500, null))]);
+    if (!img || img.isEmpty()) return null;
     if (width && img.getSize().width > width) img = img.resize({ width, quality: 'good' });
     return 'data:image/jpeg;base64,' + img.toJPEG(q).toString('base64');
   };

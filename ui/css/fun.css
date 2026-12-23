@@ -1,0 +1,85 @@
+/* Dulidan Web · fun.css – QR-Code-Beamer, Klick-Combo, Lade-Fakten, Retro-Arcade-Startseite (CRT), Tastatur-Klavier */
+/* ---------- QR ---------- */
+.qr-btn{display:none}
+body.view-shown .qr-btn{display:grid}
+.qr-box{position:fixed;inset:var(--chrome-h) 0 0 0;z-index:70;display:grid;place-items:center;background:radial-gradient(circle,rgba(129,34,181,.35),rgba(7,6,11,.86) 70%);animation:qrIn .35s ease-out}
+@keyframes qrIn{from{opacity:0}}
+.qr-card{display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 26px 20px;border-radius:26px;background:rgba(14,10,22,.92);border:1px solid rgba(var(--mag-rgb),.45);box-shadow:0 30px 80px -20px #000;animation:qrPop .6s var(--spring) both}
+@keyframes qrPop{from{transform:scale(.5) rotate(-8deg);opacity:0;filter:blur(10px)}}
+.qr-card small{font-size:10px;letter-spacing:.28em;color:var(--pink)}
+.qr-frame{position:relative;border-radius:18px;overflow:hidden}
+.qr-frame canvas{display:block;border-radius:18px}
+.qr-scan{position:absolute;left:0;right:0;height:40px;top:-40px;background:linear-gradient(180deg,transparent,rgba(255,122,230,.35),transparent);animation:qrScan 2.4s ease-in-out infinite;pointer-events:none;mix-blend-mode:multiply}
+@keyframes qrScan{60%,100%{top:100%}}
+.qr-t{max-width:360px;font:700 15px/1.3 var(--sans);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qr-u{font-size:11px;color:var(--muted);max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qr-acts{display:flex;gap:8px;margin-top:4px}
+/* ---------- Combo ---------- */
+.combo{position:fixed;left:50%;top:calc(var(--title-h) + var(--tool-h) - 4px);z-index:80;display:flex;align-items:baseline;gap:7px;padding:4px 13px 5px;border-radius:12px;pointer-events:none;
+  transform:translate(-50%,-6px) scale(.7);opacity:0;transition:opacity .35s,transform .35s var(--spring);
+  background:rgba(14,9,22,.85);border:1px solid rgba(var(--mag-rgb),.5);box-shadow:0 0 24px -6px rgba(var(--mag-rgb),.9)}
+.combo.on{opacity:1;transform:translate(-50%,0) scale(1)}
+.combo.pop{animation:cbPop .35s var(--spring)}
+@keyframes cbPop{40%{transform:translate(-50%,0) scale(1.25) rotate(-3deg)}}
+.combo b{font:800 17px/1 var(--mono);color:#fff;text-shadow:0 0 12px var(--pink)}
+.combo span{font:700 10.5px/1 var(--mono);letter-spacing:.16em;background:linear-gradient(90deg,var(--pink),#ffe27a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.combo[data-n="12"],.combo[data-n="20"]{border-color:#ffe27a}
+.cb-spark{position:fixed;z-index:81;width:5px;height:5px;border-radius:50%;background:#ffe27a;box-shadow:0 0 8px #ff7ae6;pointer-events:none}
+/* ---------- Lade-Fakten ---------- */
+.omni-fact{position:absolute;inset:0;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity .4s,transform .5s var(--spring);background:rgba(7,6,11,.96)}
+.omni-fact.on{opacity:1;transform:none}
+.omni-fact em{font-style:normal;font-size:9px;letter-spacing:.16em;color:var(--pink);flex:none}
+.omni-fact span{font-size:12.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis}
+.omni:focus-within .omni-fact{opacity:0}
+.dl-fact{margin-top:4px;font-size:11px;line-height:1.35;color:var(--muted)}
+.dl-fact em{font-style:normal;font:600 9px/1 var(--mono);letter-spacing:.14em;color:var(--pink);margin-right:6px}
+/* ---------- Retro-Arcade-Startseite ---------- */
+html.crt .home{filter:saturate(1.3) contrast(1.1)}
+html.crt .home::after{content:"";position:absolute;inset:0;z-index:50;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 2px,transparent 2px 4px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.75) 100%);
+  animation:crtFlick 6s steps(1) infinite}
+html.crt .home::before{content:"";position:absolute;left:0;right:0;height:90px;z-index:51;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(255,255,255,.06),transparent);animation:crtRoll 7s linear infinite}
+@keyframes crtRoll{from{top:-90px}to{top:100%}}
+@keyframes crtFlick{0%,100%{opacity:1}47%{opacity:.86}48%{opacity:1}83%{opacity:.92}}
+html.crt .home *{font-family:var(--mono)!important;text-transform:uppercase;letter-spacing:.06em}
+html.crt .home h1,html.crt .home h2,html.crt .home b,html.crt .home .hero-t{text-shadow:2px 0 rgba(255,0,80,.75),-2px 0 rgba(0,220,255,.75)}
+html.crt .home canvas{image-rendering:pixelated}
+html.crt .home .logo-gl{filter:contrast(1.4) drop-shadow(3px 0 rgba(255,0,80,.6)) drop-shadow(-3px 0 rgba(0,220,255,.6))}
+html.crt .home{animation:crtJit 9s infinite}
+@keyframes crtJit{0%,96%,100%{transform:none}97%{transform:translateX(2px) skewX(.4deg)}98%{transform:translateX(-3px)}}
+.crt-coin{display:none}
+html.crt .crt-coin{display:block;position:absolute;left:0;right:0;bottom:7%;z-index:52;text-align:center;font:700 16px/1 var(--mono);letter-spacing:.3em;color:#ffe27a;text-shadow:0 0 10px #ff7a00;animation:coin 1.1s steps(1) infinite;pointer-events:none}
+@keyframes coin{50%{opacity:0}}
+/* ---------- Tastatur-Klavier & Beatmaker ---------- */
+.piano{position:fixed;inset:var(--chrome-h) 0 0 0;z-index:65;display:flex;flex-direction:column;gap:16px;padding:22px max(20px,4vw);overflow:auto;
+  background:radial-gradient(1000px 500px at 50% 30%,rgba(var(--vio-rgb),.4),transparent),rgba(7,6,11,.97);animation:qrIn .3s}
+.pn-head{text-align:center}
+.pn-head small{font-size:10px;letter-spacing:.3em;color:var(--pink)}
+.pn-head h2{margin:6px 0 10px;font:800 clamp(22px,3vw,36px)/1.1 var(--sans);letter-spacing:.02em}
+.pn-inst{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.pn-inst button{all:unset;cursor:pointer;padding:7px 12px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);font:700 10px/1 var(--mono);letter-spacing:.1em;color:var(--muted)}
+.pn-inst button.on{background:linear-gradient(100deg,var(--vio),var(--mag));color:#fff;border-color:transparent}
+.pn-stage{position:relative;min-height:250px;display:flex;align-items:flex-end;justify-content:center;padding-top:90px}
+.pn-scope{position:absolute;left:0;right:0;top:0;height:150px;width:100%;opacity:.8;pointer-events:none}
+.pn-keys{position:relative;display:flex;gap:6px;z-index:1}
+.pn-k{all:unset;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;width:52px;height:150px;padding-bottom:10px;box-sizing:border-box;border-radius:10px 10px 14px 14px;
+  background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.14);transition:transform .12s,background .12s,box-shadow .12s}
+.pn-k.blk{height:110px;align-self:flex-start;background:linear-gradient(180deg,rgba(var(--vio-rgb),.45),rgba(20,12,32,.9));border-color:rgba(var(--mag-rgb),.35)}
+.pn-k b{font:800 15px/1 var(--mono);color:#fff}
+.pn-k small{font:600 9.5px/1 var(--mono);color:var(--muted)}
+.pn-k.on{transform:translateY(4px) scale(.97);background:linear-gradient(180deg,var(--pink),var(--mag));box-shadow:0 0 34px -2px var(--pink),0 0 80px -10px var(--mag)}
+.pn-note{position:absolute;z-index:2;font:800 18px/1 var(--mono);pointer-events:none;text-shadow:0 0 12px currentColor;width:8px;height:8px;border-radius:50%;background:currentColor}
+.pn-note:not(:empty){background:none;width:auto;height:auto}
+.pn-ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px}
+.pn-ctl label{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.14em;color:var(--muted)}
+.pn-ctl input{accent-color:var(--pink)}
+.pn-help{font-size:9.5px;letter-spacing:.12em;color:var(--dim)}
+.pn-beat{display:flex;flex-direction:column;gap:6px;align-items:center}
+.pn-row{display:flex;align-items:center;gap:4px}
+.pn-lab{all:unset;cursor:pointer;width:96px;font-size:10px;letter-spacing:.12em;color:var(--muted);padding:6px 8px;border-radius:8px}
+.pn-lab.hit{animation:pnHit .25s}
+@keyframes pnHit{30%{color:#fff;background:rgba(var(--mag-rgb),.5)}}
+.pn-step{all:unset;cursor:pointer;width:30px;height:26px;border-radius:7px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
+.pn-step.bar{border-color:rgba(var(--mag-rgb),.3)}
+.pn-step.on{background:linear-gradient(135deg,var(--mag),var(--pink));box-shadow:0 0 12px -2px var(--pink)}
+.pn-step.now{outline:2px solid #ffe27a;outline-offset:1px}

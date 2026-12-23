@@ -242,7 +242,7 @@ addEventListener('keydown', e => {
 });
 
 /* ===== Tabs + Suchleiste ===== */
-const tabs = [...document.querySelectorAll('#tabs button')];
+const tabs = [...document.querySelectorAll('#tabs button[data-t]')];
 const ink = $('#ink');
 /* Ergebnisse bündig unter der Suchleiste */
 const alignLeft = () => document.documentElement.style.setProperty('--left', Math.round($('#form').getBoundingClientRect().left) + 'px');
@@ -320,3 +320,29 @@ beamLoop();
 })();
 
 start();
+
+/* ===== Such-Kanonen: dieselbe Suche woanders abfeuern (Geschoss fliegt aus dem Knopf, dann geht's los) ===== */
+const CANNON = {
+  yt: q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q),
+  wiki: q => 'https://de.wikipedia.org/w/index.php?search=' + encodeURIComponent(q),
+  reddit: q => 'https://www.reddit.com/search/?q=' + encodeURIComponent(q),
+  maps: q => '../maps/index.html?q=' + encodeURIComponent(q)
+};
+document.getElementById('cannons').addEventListener('click', e => {
+  const b = e.target.closest('button[data-c]'); if (!b) return;
+  const query = (q.value || S.q).trim(); if (!query) { q.focus(); return; }
+  const url = CANNON[b.dataset.c](query);
+  document.body.dataset.cannon = b.dataset.c;
+  if (reduced) { location.assign(url); return; }
+  const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  b.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(5px) scale(.9)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1.4)' });
+  const shot = document.createElement('i'); shot.className = 'cn-shot'; shot.textContent = query.slice(0, 22);
+  shot.style.left = x + 'px'; shot.style.top = y + 'px'; document.body.appendChild(shot);
+  shot.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 1, offset: 0.2 }, { transform: `translate(${innerWidth * 0.5 - x}px,${-y - 80}px) scale(.6) rotate(-12deg)`, opacity: 0.2 }], { duration: 520, easing: 'cubic-bezier(.4,0,.8,.4)' });
+  for (let i = 0; i < 12; i++) {
+    const s = document.createElement('i'); s.className = 'cn-spark'; s.style.left = x + 'px'; s.style.top = y + 'px'; document.body.appendChild(s);
+    const a = Math.PI + Math.random() * Math.PI, d = 30 + Math.random() * 50;
+    s.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(.2)`, opacity: 0 }], { duration: 450, easing: 'ease-out' }).onfinish = () => s.remove();
+  }
+  setTimeout(() => location.assign(url), 430);
+});

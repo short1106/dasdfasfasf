@@ -5,6 +5,7 @@ import { settings, setSetting, ENGINES, ACCENTS, deriveAccent } from './settings
 import { hold, release } from './view.js';
 import { sfx } from './sound.js';
 import { PACKS, previewPack, packNow } from './keysound.js';
+import { fact } from './facts.js';
 import { PET_KINDS, PET_BREAKS } from './petui.js';
 
 const scrim = $('#scrim');
@@ -153,7 +154,8 @@ function renderDownloads(fresh) {
       : d.state === 'progressing' ? [h('button', { class: 'icon-btn sm fx', 'data-cursor': 'ABBRECHEN', onclick: () => api.downloads.cancel(d.id) }, icon('x'))] : [];
     return h('li', { class: 'dl' + (d.state === 'completed' ? ' done' : '') + (fresh === d.id ? ' new' : ''), style: `--p:${p}%` },
       icon(d.state === 'completed' ? 'file' : 'dl'),
-      h('div', { style: 'min-width:0' }, h('div', { class: 'n' }, d.name), h('div', { class: 's' }, state + ' · ' + hostOf(d.url)), h('div', { class: 'bar' }, h('i'))),
+      h('div', { style: 'min-width:0' }, h('div', { class: 'n' }, d.name), h('div', { class: 's' }, state + ' · ' + hostOf(d.url)), h('div', { class: 'bar' }, h('i')),
+        d.state === 'progressing' && settings.loadFacts !== false ? (([k, t]) => h('div', { class: 'dl-fact' }, h('em', {}, 'WUSSTEST DU?'), t))(fact(Number(d.id) || 0)) : null),
       h('div', { class: 'acts' }, ...acts));
   }));
 }

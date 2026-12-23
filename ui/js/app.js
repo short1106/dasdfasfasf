@@ -28,6 +28,8 @@ import { initAccount, syncTabs, accountCommands, accountState, ACCOUNT_PAGE } fr
 import { initTogether, togetherCommands, togetherState } from './together.js';
 import { initRace, raceCommands } from './race.js';
 import { initGraffiti, graffitiCommands } from './graffiti.js';
+import { initFun, showQR, hit as comboHit, loading as funLoading, toggleCrt } from './fun.js';
+import { initPiano, togglePiano } from './piano.js';
 import { initFriends, friendsCommands, openFriends } from './friends.js';
 import { initWrapped, openWrapped } from './wrapped.js';
 import { initStats, bump } from './stats.js';
@@ -165,6 +167,7 @@ async function newTab(url = null, { focus = true, intro = true, background = fal
 }
 
 function activate(t, { fresh = false } = {}) {
+  comboHit('tab');
   if (!t || !tabs.has(t.id)) return;
   const same = active === t;
   active = t;
@@ -187,6 +190,7 @@ function activate(t, { fresh = false } = {}) {
 }
 
 async function closeTab(t) {
+  comboHit('close');
   if (!t || !tabs.has(t.id)) return;
   const ids = strip.ids(), idx = ids.indexOf(t.id);
   if (ids.length === 1) await newTab(null, { focus: true });
@@ -401,14 +405,17 @@ function progLoop() {
 function endProgress(t) {
   t.progress = 0;
   if (t !== active) return;
+  loadWas = false; funLoading(false);
   for (const l of [$('#omniLoad'), $('#bigLoad')]) {
     if (!l.classList.contains('on')) continue;
     l.classList.add('done');
     setTimeout(() => { l.classList.remove('on'); setTimeout(() => { l.classList.remove('done'); l.style.setProperty('--p', 0); }, 450); }, 260);
   }
 }
+let loadWas = false;
 function updateLoad() {
-  const t = active, on = !!(t && t.loading);
+  const t = active, on = !!(t && t.loading && !t.home);
+  if (on !== loadWas) { loadWas = on; funLoading(on); }
   for (const l of [$('#omniLoad'), $('#bigLoad')]) {
     if (on) { l.classList.add('on'); l.classList.remove('done'); l.style.setProperty('--p', t.progress.toFixed(3)); }
   }
@@ -577,8 +584,12 @@ const ACTIONS = {
   calc: () => openPanel('calc', $('#btnCalc')),
   disco: () => startDisco(),
   translate: (text = '') => newTab(TRANSLATE_PAGE + (text ? '?q=' + encodeURIComponent(text) : '')),
-  maps: (q = '') => newTab(MAPS_PAGE + (q ? '?q=' + encodeURIComponent(q) : ''))
+  maps: (q = '') => newTab(MAPS_PAGE + (q ? '?q=' + encodeURIComponent(q) : '')),
+  qr: () => { if (active && !active.home && active.url && /^https?:/.test(active.url)) showQR(active.url, active.title); else toast('Öffne zuerst eine Webseite'); },
+  piano: () => togglePiano()
 };
+/* Klick-Combo: jede Tastenkürzel-Aktion zählt mit */
+for (const k of Object.keys(ACTIONS)) { const f = ACTIONS[k]; ACTIONS[k] = (...a) => { comboHit('key'); return f(...a); }; }
 
 const COMMANDS = () => [
   { icon: 'plus', name: 'Neuer Tab', key: 'Strg T', run: () => newTab() },
@@ -632,6 +643,10 @@ const COMMANDS = () => [
   ...petCommands(),
   ...raceCommands(),
   ...graffitiCommands(),
+  { icon: 'globe', name: 'QR-Code fürs Handy', key: '', run: () => ACTIONS.qr() },
+  { icon: 'sound', name: 'Tastatur-Klavier & Beatmaker', key: 'Strg ⇧ K', run: () => ACTIONS.piano() },
+  { icon: 'd', name: 'Retro-Arcade-Startseite an/aus', key: '', run: () => toggleCrt() },
+  { icon: 'bolt', name: 'Klick-Combo ' + (settings.combo === false ? 'an' : 'aus'), key: '', run: () => { setSetting('combo', settings.combo === false); toast(settings.combo === false ? 'Combo-Zähler aus' : 'Combo-Zähler an'); } },
   ...PACKS.map(([k, n]) => ({ icon: 'sound', name: 'Soundpack: ' + n.charAt(0) + n.slice(1).toLowerCase(), key: '', run: () => { setSetting('soundpack', k); if (k !== 'aus') previewPack(k === 'auto' ? undefined : k); toast(k === 'aus' ? 'Soundpack aus' : '♪ Soundpack ' + n); } })),
   { icon: 'wrapped', name: 'Dulidan Wrapped ' + new Date().getFullYear() + ' · dein Jahr im Netz', key: '', run: () => openWrapped() }
 ];
@@ -697,6 +712,7 @@ function keyName(e) {
   if (c && e.shiftKey && k === 'p') return 'pip';
   if (c && e.shiftKey && k === 'g') return 'group';
   if (c && e.shiftKey && k === 'f') return 'friends';
+  if (c && e.shiftKey && k === 'k') return 'piano';
   if (c && !e.altKey) return ({ t: 'new-tab', w: 'close-tab', l: 'focus-omnibox', k: 'palette', r: 'reload', ',': 'settings', j: 'downloads', d: 'bookmark', e: 'overview', f: 'find', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', 0: 'zoom-reset', tab: e.shiftKey ? 'prev-tab' : 'next-tab' })[k];
   if (k === 'f5') return 'reload';
   if (k === 'f11') return 'fullscreen';
@@ -734,6 +750,8 @@ function onTabState(t, e) {
 api.on(e => {
   const t = tabs.get(e.id);
   switch (e.type) {
+    case 'combo': comboHit('link'); break;
+    case 'design-saved': toast(e.error || 'Design gespeichert: ' + e.file.split(/[\\/]/).pop()); break;
     case 'tab':
       if (!t) return;
       if ('favicon' in e) { t.favicon = e.favicon; if (!t.incognito) updateHistory(t.url, { fav: e.favicon }); strip.update(t); return; }
@@ -933,6 +951,9 @@ async function start() {
   initPanels({ newTab: () => newTab(), group: () => openGroupMenu(active), incognito: () => ACTIONS.incognito(), snip: () => ACTIONS.snip(), watch: () => ACTIONS.watch(), overview: () => ov.open(), passwords: () => ACTIONS.passwords(), wallet: () => ACTIONS.wallet(), calc: () => ACTIONS.calc(), translate: () => ACTIONS.translate(), maps: () => ACTIONS.maps(), palette: q => pal.open(q), downloads: ACTIONS.downloads, settings: ACTIONS.settings, replayBoot, autostart: async on => { const r = await api.autostart.set(on); if (r && r.ok === false) toast(r.msg); else toast(on ? 'Dulidan Web startet jetzt mit Windows' : 'Autostart aus'); }, clearHistory: () => { clearHistory(); toast('Verlauf gelöscht'); }, quit, toast });
   initStats();
   initKeySound();
+  initFun({ isHome: () => !active || active.home });
+  initPiano();
+  $('#btnQR').addEventListener('click', () => ACTIONS.qr());
   initPet();
   initGraffiti({ account: () => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) activate(ex); else newTab(ACCOUNT_PAGE); } });
   initRace({ open: url => newTab(url), inRoom: () => togetherState().status === 'live' });

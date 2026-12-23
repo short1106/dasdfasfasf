@@ -16,8 +16,10 @@
 <link rel="stylesheet" href="css/russia.css">
 <link rel="stylesheet" href="css/kazakh.css">
 <link rel="stylesheet" href="css/race.css">
+<link rel="stylesheet" href="css/fun.css">
 <script src="../shared/shapes.js"></script>
 <script src="js/music.js"></script>
+<script src="../shared/qr.js"></script>
 <script type="module" src="js/app.js"></script>
 </head>
 <body class="preboot">
@@ -38,6 +40,7 @@
   <symbol id="i-pip" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><rect x="11.5" y="11" width="8" height="6" rx="1.2" fill="currentColor" stroke="none" opacity=".85"/></symbol>
   <symbol id="i-watch" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2"/></symbol>
   <symbol id="i-spray" viewBox="0 0 24 24"><rect x="5" y="9" width="8" height="12" rx="2"/><path d="M7 9V6h4v3M9 6V4h3M16 5h.01M19 3h.01M18 8h.01M21 6h.01M16 11h.01"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3M21 14v.01M14 21h.01M17.5 17.5V21H21v-3.5"/></symbol>
   <symbol id="i-snip" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.8"/><circle cx="6" cy="18" r="2.8"/><path d="M8.2 7.8L20 17M8.2 16.2L20 7M13 12h.01"/></symbol>
   <symbol id="i-mask" viewBox="0 0 24 24"><path d="M3 9.5c0-1.4 1-2.5 2.4-2.5h13.2C20 7 21 8.1 21 9.5v1.2c0 3-2.2 5.3-5 5.3-1.6 0-2.6-.9-3.2-2.2a.9.9 0 0 0-1.6 0C10.6 15.1 9.6 16 8 16c-2.8 0-5-2.3-5-5.3z"/><circle cx="8" cy="11" r="1.6"/><circle cx="16" cy="11" r="1.6"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/></symbol>
@@ -129,6 +132,7 @@
         <div class="omni-field">
           <input id="omniInput" spellcheck="false" placeholder="Suche oder Adresse eingeben" aria-label="Adresse und Suche">
           <div class="omni-pretty" id="omniPretty" aria-hidden="true"></div>
+          <div class="omni-fact" id="omniFact" aria-hidden="true"></div>
         </div>
         <div class="pw-offer" id="pwOffer" hidden>
           <span class="pw-offer-ico"><svg><use href="#i-key"/></svg></span>
@@ -140,6 +144,7 @@
         <button type="button" class="omni-chip zoom-chip fx" id="zoomChip" data-cursor="ZOOM ZURÜCKSETZEN" hidden>100%</button>
         <button type="button" class="omni-chip shield-chip fx" id="shieldChip" data-cursor="WERBEBLOCKER" hidden><svg><use href="#i-shield"/></svg><b id="shieldN">0</b></button>
         <button type="button" class="icon-btn sm fx key-btn" id="btnKey" data-cursor="PASSWÖRTER" data-ico="pop" aria-label="Passwörter" hidden><svg><use href="#i-key"/></svg></button>
+        <button type="button" class="icon-btn sm fx qr-btn" id="btnQR" data-cursor="QR-CODE FÜRS HANDY" data-ico="pop" aria-label="QR-Code"><svg><use href="#i-qr"/></svg></button>
         <button type="button" class="icon-btn sm fx star" id="btnStar" data-cursor="MERKEN" data-ico="pop" aria-label="Lesezeichen"><svg><use href="#i-star"/></svg></button>
         <div class="load-line" id="omniLoad"><i></i></div>
       </form>
@@ -174,6 +179,7 @@
   <!-- ===== Inhalt ===== -->
   <main id="viewport">
     <section id="home" class="home">
+      <div class="crt-coin" aria-hidden="true">INSERT COIN · PRESS START</div>
       <canvas id="nebula" class="nebula"></canvas>
       <div class="home-grid" aria-hidden="true"></div>
       <canvas id="logoGL" class="logo-gl"></canvas>
@@ -281,6 +287,9 @@
   <div class="panel-body stg" id="raceBody"></div>
 </aside>
 <div class="race-count" id="raceCount" hidden></div>
+<div class="qr-box" id="qrBox" hidden></div>
+<section class="piano" id="piano" hidden></section>
+<div class="combo" id="combo" aria-hidden="true"></div>
 <div class="race-res" id="raceRes" hidden></div>
 
 <aside class="panel panel-side" id="watch" hidden>
