@@ -30,6 +30,8 @@ import { initRace, raceCommands } from './race.js';
 import { initGraffiti, graffitiCommands } from './graffiti.js';
 import { initFun, showQR, hit as comboHit, loading as funLoading, toggleCrt } from './fun.js';
 import { initPiano, togglePiano } from './piano.js';
+import { initInventory, onInv, invCommands } from './inventory.js';
+import { initPinball, startPinball } from './pinball.js';
 import { initFriends, friendsCommands, openFriends } from './friends.js';
 import { initWrapped, openWrapped } from './wrapped.js';
 import { initStats, bump } from './stats.js';
@@ -586,7 +588,10 @@ const ACTIONS = {
   translate: (text = '') => newTab(TRANSLATE_PAGE + (text ? '?q=' + encodeURIComponent(text) : '')),
   maps: (q = '') => newTab(MAPS_PAGE + (q ? '?q=' + encodeURIComponent(q) : '')),
   qr: () => { if (active && !active.home && active.url && /^https?:/.test(active.url)) showQR(active.url, active.title); else toast('Öffne zuerst eine Webseite'); },
-  piano: () => togglePiano()
+  piano: () => togglePiano(),
+  destroy: () => api.destroy().then(r => { if (!r) toast('Öffne zuerst eine Webseite zum Zerstören'); }),
+  inventory: () => openPanel('inv', $('#btnInv')),
+  pinball: () => startPinball()
 };
 /* Klick-Combo: jede Tastenkürzel-Aktion zählt mit */
 for (const k of Object.keys(ACTIONS)) { const f = ACTIONS[k]; ACTIONS[k] = (...a) => { comboHit('key'); return f(...a); }; }
@@ -644,6 +649,12 @@ const COMMANDS = () => [
   ...raceCommands(),
   ...graffitiCommands(),
   { icon: 'globe', name: 'QR-Code fürs Handy', key: '', run: () => ACTIONS.qr() },
+  ...invCommands(),
+  { icon: 'bolt', name: 'Webseiten-Destruktor', key: 'Strg ⇧ X', run: () => ACTIONS.destroy() },
+  { icon: 'orbit', name: 'Tab-Pinball', key: '', run: () => ACTIONS.pinball() },
+  { icon: 'moon', name: 'Neon-Darkmode für alle Seiten ' + (settings.neon ? 'aus' : 'an'), key: '', run: () => { setSetting('neon', !settings.neon); toast(settings.neon ? 'Neon-Darkmode an: helle Seiten werden dunkel' : 'Neon-Darkmode aus'); } },
+  ...(settings.neon && active && !active.home && /^https?:/.test(active.url || '') ? [(() => { const host = hostOf(active.url), off = (settings.neonOff || []).includes(host); return { icon: 'moon', name: 'Neon-Darkmode für ' + host + (off ? ' wieder an' : ' aus'), key: '', run: () => setSetting('neonOff', off ? settings.neonOff.filter(x => x !== host) : [...(settings.neonOff || []), host]) }; })()] : []),
+  { icon: 'bolt', name: 'Lade-Minispiel ' + (settings.miniGame === false ? 'an' : 'aus'), key: '', run: () => setSetting('miniGame', settings.miniGame === false) },
   { icon: 'sound', name: 'Tastatur-Klavier & Beatmaker', key: 'Strg ⇧ K', run: () => ACTIONS.piano() },
   { icon: 'd', name: 'Retro-Arcade-Startseite an/aus', key: '', run: () => toggleCrt() },
   { icon: 'bolt', name: 'Klick-Combo ' + (settings.combo === false ? 'an' : 'aus'), key: '', run: () => { setSetting('combo', settings.combo === false); toast(settings.combo === false ? 'Combo-Zähler aus' : 'Combo-Zähler an'); } },
@@ -713,6 +724,7 @@ function keyName(e) {
   if (c && e.shiftKey && k === 'g') return 'group';
   if (c && e.shiftKey && k === 'f') return 'friends';
   if (c && e.shiftKey && k === 'k') return 'piano';
+  if (c && e.shiftKey && k === 'x') return 'destroy';
   if (c && !e.altKey) return ({ t: 'new-tab', w: 'close-tab', l: 'focus-omnibox', k: 'palette', r: 'reload', ',': 'settings', j: 'downloads', d: 'bookmark', e: 'overview', f: 'find', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', 0: 'zoom-reset', tab: e.shiftKey ? 'prev-tab' : 'next-tab' })[k];
   if (k === 'f5') return 'reload';
   if (k === 'f11') return 'fullscreen';
@@ -751,6 +763,8 @@ api.on(e => {
   const t = tabs.get(e.id);
   switch (e.type) {
     case 'combo': comboHit('link'); break;
+    case 'inv': onInv(e); break;
+    case 'destroy-on': toast('DESTRUKTOR AKTIV · 1–4 Waffen · Esc fertig · Neu laden repariert alles'); break;
     case 'design-saved': toast(e.error || 'Design gespeichert: ' + e.file.split(/[\\/]/).pop()); break;
     case 'tab':
       if (!t) return;
@@ -953,6 +967,11 @@ async function start() {
   initKeySound();
   initFun({ isHome: () => !active || active.home });
   initPiano();
+  initInventory();
+  initPinball({ tabs: () => strip.ids().map(id => tabs.get(id)).filter(t => t && !t.home).map(t => ({ title: t.title || hostOf(t.url || ''), favicon: t.favicon })) });
+  const neonCfg = () => api.neon({ on: !!settings.neon, off: settings.neonOff || [] }).catch(() => {});
+  onSettings(k => { if (k === 'neon' || k === 'neonOff') neonCfg(); });
+  neonCfg();
   $('#btnQR').addEventListener('click', () => ACTIONS.qr());
   initPet();
   initGraffiti({ account: () => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) activate(ex); else newTab(ACCOUNT_PAGE); } });

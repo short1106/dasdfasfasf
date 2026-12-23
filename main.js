@@ -24,6 +24,15 @@ const race = require('./main/race.js');
 const graffiti = require('./main/graffiti.js');
 const { pageMenu } = require('./main/contextmenu.js');
 const { exportDesign } = require('./main/designexport.js');
+const neon = require('./main/neondark.js');
+const DESTROY_AGENT = fs.readFileSync(path.join(__dirname, 'main', 'destroy-agent.js'), 'utf8');
+/* Destruktor in die sichtbare Seite setzen (isolierte Welt 1345); Spuren bleiben bis zum Neuladen */
+function destroyPage(wc) {
+  if (!wc || wc.isDestroyed()) return;
+  wc.focus();
+  wc.executeJavaScriptInIsolatedWorld(1345, [{ code: DESTROY_AGENT }]).catch(e => { if (process.env.DW_DEBUG) console.log('[destroy]', e.message); });
+  ui('destroy-on', {});
+}
 
 const ROOT = __dirname;
 const UI_URL = 'dulidan://app/ui/index.html';
@@ -254,6 +263,7 @@ function wire(t, wc) {
       ui('nav-start', { id: t.id, url: d.url });
     }
   });
+  neon.wire(wc);
   wc.on('dom-ready', () => { ui('dom-ready', { id: t.id }); if (t.id === activeId) together.refresh(); if (kbOn) wc.send('kb:on', true); });
   wc.on('did-fail-load', (_, code, desc, url, isMain) => {
     if (!isMain || code === -3) return;
@@ -281,6 +291,8 @@ function wire(t, wc) {
       pip: () => ui('shortcut', { name: 'pip' }),
       watch: () => ui('shortcut', { name: 'watch-pick' }),
       design: /^https?:/i.test(wc.getURL()) ? () => exportDesign(wc, ui) : null,
+      destroy: /^https?:/i.test(wc.getURL()) ? () => destroyPage(wc) : null,
+      card: p.selectionText && p.selectionText.trim() && !t.incognito ? () => ui('inv', { text: p.selectionText.trim().slice(0, 1200), title: wc.getTitle().slice(0, 200), url: wc.getURL(), card: true }) : null,
       nav: true, inspect: true
     });
     if (m) m.popup({ window: win });
@@ -293,6 +305,12 @@ function wire(t, wc) {
     if (t.id === activeId) ui('scroll', { id: t.id, p: Number(p) || 0 });
   });
   /* Soundpacks: die Seite meldet nur die Art des Tastendrucks; höchstens 40 pro Sekunde, nur vom aktiven Tab */
+  /* Inventar: kopierter Text aus dem Tab (nie Inkognito); Herkunft = echte Adresse des Rahmens, nicht Angaben der Seite */
+  wc.ipc.on('inv', (e, text, title) => {
+    if (t.incognito || typeof text !== 'string' || !text.trim()) return;
+    let url = ''; try { url = e.senderFrame ? e.senderFrame.url : wc.getURL(); } catch {}
+    ui('inv', { text: text.slice(0, 4000), title: typeof title === 'string' ? title.slice(0, 200) : '', url: /^https?:/i.test(url) ? url : '' });
+  });
   wc.ipc.on('kb', (_, k) => {
     if (process.env.DW_DEBUG) console.log('kb', k, kbOn, t.id, activeId);
     if (!kbOn || t.id !== activeId || typeof k !== 'string' || !/^[ksebc]$/.test(k)) return;
@@ -626,6 +644,7 @@ function keyName(i) {
     if (k === 'w') return 'close-tab';
     if (k === 'l') return 'focus-omnibox';
     if (k === 'k' && i.shift) return 'piano';
+    if (k === 'x' && i.shift) return 'destroy';
     if (k === 'k') return 'palette';
     if (k === 'tab') return i.shift ? 'prev-tab' : 'next-tab';
     if (k === 'r' && i.shift) return 'calc';
@@ -778,6 +797,8 @@ function ipc() {
   h('pet', c => pet.config(c));
   h('race', (op, arg) => race.api(String(op || 'state'), arg));
   h('graffiti', (op, arg) => graffiti.api(String(op || 'state'), arg));
+  h('neon', cfg => neon.config(cfg));
+  h('destroy', () => { const t = tab(activeId); if (t && t.view && /^https?:/i.test(t.view.webContents.getURL())) { destroyPage(t.view.webContents); return true; } return false; });
   h('keysound', on => { kbOn = !!on; for (const t of tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) t.view.webContents.send('kb:on', kbOn); return kbOn; });
   h('wrapped', async () => ({ ...timetravel.stats(), friends: (await friends.api('state')).friends.filter(f => f.status === 'accepted').length }));
   h('update:state', () => ({ ...updater.current(), current: app.getVersion() }));
@@ -953,6 +974,7 @@ app.whenReady().then(() => {
   friends.init({ userData: app.getPath('userData'), emit: d => ui('friends', { d }), notify: d => ui('friend-note', { d }), room: () => together.room(), active: () => tabs.get(activeId) });
   together.init({ emit: d => ui('together', { d }), account: () => account.state(), active: () => tabs.get(activeId), go: url => ui('together-go', { url }), onGame: (f, g) => { if (g.race) race.onGame(f, g.race); else if (g.kino) ui('kino', { f, g: g.kino }); } });
   graffiti.init({ ui, account, active: () => tabs.get(activeId) });
+  neon.init({ tabs: () => [...tabs.values()].filter(t => t.view && !t.view.webContents.isDestroyed()).map(t => t.view.webContents) });
   race.init({ ui, game: g => together.game(g), me: () => together.me(), inRoom: () => together.live() });
   goals.init(app.getPath('userData'), url => net.fetch(process.env.DW_PROXY_BASE ? process.env.DW_PROXY_BASE + '/' + url.replace(/^https:\/\//, '') : url, { signal: AbortSignal.timeout(10000) }), celebrateGoal);
   translateModels.init(app.getPath('userData'), url => proxySession().fetch(url, { signal: AbortSignal.timeout(180000) }));

@@ -39,6 +39,7 @@ function pageMenu(wc, p, actions) {
     T.push({ label: 'Kopieren', role: 'copy' });
     if (actions.search) T.push({ label: `Im Web suchen: „${short(p.selectionText.trim())}“`, click: () => actions.search(p.selectionText.trim()) });
     if (actions.translate) T.push({ label: 'Übersetzen', click: () => actions.translate(p.selectionText.trim()) });
+    if (actions.card) T.push({ label: 'Als Zitat-Karte sammeln', click: actions.card });
     sep();
   }
   if (!p.isEditable && !p.linkURL && p.mediaType === 'none' && actions.nav) {
@@ -51,6 +52,7 @@ function pageMenu(wc, p, actions) {
   if (p.mediaType === 'video' && actions.pip) { T.push({ label: 'Bild-in-Bild (schwebendes Fenster)', click: actions.pip }); sep(); }
   if (actions.snip) T.push({ label: 'Screenshot erstellen …', click: actions.snip });
   if (actions.watch && !p.isEditable) T.push({ label: 'Bereich beobachten (Seiten-Wächter) …', click: actions.watch });
+  if (actions.destroy && !p.isEditable) T.push({ label: 'Seite zerstören (Destruktor) …', click: actions.destroy });
   if (actions.design && !p.isEditable) T.push({ label: 'Design dieser Seite exportieren (für Claude Code)', click: actions.design });
   if (actions.inspect) T.push({ label: 'Untersuchen', click: () => wc.inspectElement(p.x, p.y) });
   while (T.length && T[T.length - 1].type === 'separator') T.pop();

@@ -278,6 +278,14 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
 - **Behoben:** Download-Link in einem neuen Tab ließ die View ohne gezeichnete Seite zurück; `capturePage` antwortete dann nie und blockierte jeden weiteren Seitenwechsel. Fotos haben jetzt 1,5 s Zeitgrenze.
 - Test `tests/e2e/fun.js` (eigener Server 8791: langsame Seite, tröpfelnder Download, Design-Seite).
 
+### 3.19 Seiten-Spaß (Desktop)
+- **Neon-Darkmode** (`main/neondark.js`, Einstellung `neon` + Ausnahmen `neonOff`, Einstellungen → „Spaß & Extras“, Palette auch je Host): nach `dom-ready` misst ein Skript in Welt 1344 die Hintergrund-Helligkeit; nur helle Seiten (> 0,55) bekommen per `insertCSS` `invert + hue-rotate` (Bilder/Videos zurückgedreht) und Neon-Kanten (Farben „vor der Umkehrung“ gewählt). **Nicht `cssOrigin: 'user'`**: so eingesetztes CSS lässt sich in Electron 45 nicht mehr entfernen. Nur ein Einsetzen gleichzeitig (`busy`).
+- **Webseiten-Destruktor** (`main/destroy-agent.js`, Welt 1345, `Strg+Umschalt+X`, Rechtsklick, Palette): Hammer (Risse, Splitter, Wackeln), Flammenwerfer (Feuer, Brandflecken, Elemente verkohlen), MG (Löcher, Hülsen, Feuerrate nach Zeit), Laser. Schaden je Element, ab 1 fällt es mit Drehung herunter (`data-dw-fallen`). Ebene hängt an `<html>`, gewackelt wird nur `body` (sonst verliert die Ebene die Maus); Zielsuche per `elementsFromPoint` statt kurz ausblenden. Esc beendet, Spuren bleiben bis zum Neuladen.
+- **Inventar + Sammelkarten** (`ui/js/inventory.js`, Knopf `#btnInv`, Panel `#inv`): `tab-preload.js` meldet beim Kopieren den Text (nie aus Passwort-/Kartenfeldern), Main nur aus Nicht-Inkognito-Tabs (`inv`). 48 Plätze, Seltenheit nach Art (Notiz, Link, Zahl, Adresse, Code, Schriftrolle), gleicher Text stapelt (×n), Klick = Zwischenablage, Ziehen = sortieren, Mülleimer, auf die Adressleiste ziehen = suchen. Rechtsklick auf Markiertes „Als Zitat-Karte sammeln“ → Karte mit gewürfelter Seltenheit (gewöhnlich/rar/episch/legendär, Holo ab episch), Enthüllung `#cardReveal`. Lokal in `dw_inv`.
+- **Tab-Pinball** (`ui/js/pinball.js`, Palette): offene Tabs sind Bumper (Favicon/Titel, 3 Treffer = gezündet +1000), Flipper ←/A und →/D, Leertaste halten = Abschuss, 10 Teilschritte Physik, Schleudern, 3 Kugeln, Rekord `dw_pinball`.
+- **Lade-Minispiel** (`ui/js/minigame.js`, Einstellung `miniGame`): im Partikel-Übergang nach 1,6 s ohne fertige Seite, abwechselnd Runner (Leertaste/Klick) und Breakout (Maus/←→). Wer spielt, lässt den Übergang bis zu 15 s auf die Seite warten (`view.js`).
+- Test `tests/e2e/fun2.js` (Server 8790).
+
 ### 3.9 Dulidan Maps `shared/maps/` (Desktop)
 - **Aufruf:** `maps …` in der Adressleiste. Der Shortcut zeigt jetzt auf Dulidan Maps statt Google Maps, ebenso die Startseiten-Karte „Dulidan Maps“, Palette und Menü. Die Adressleiste zeigt „Maps · ort“.
 - **Karte:** MapLibre GL **5.24** (bewusst die 5er-Reihe, Version 6 ist neu). Main liefert sie unter `/vendor/maplibre/` aus.

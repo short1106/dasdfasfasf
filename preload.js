@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('dulidan', {
   race: (op, arg) => ipcRenderer.invoke('race', op, arg),
   pet: cfg => ipcRenderer.invoke('pet', cfg),
   keysound: on => ipcRenderer.invoke('keysound', !!on),
+  neon: cfg => ipcRenderer.invoke('neon', cfg),
+  destroy: () => ipcRenderer.invoke('destroy'),
   update: { state: call('update:state'), install: call('update:install') },
   disco: { start: call('disco:start'), stop: call('disco:stop') },
   autostart: { get: call('autostart:get'), set: call('autostart:set') },

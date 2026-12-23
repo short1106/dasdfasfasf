@@ -83,3 +83,56 @@ html.crt .crt-coin{display:block;position:absolute;left:0;right:0;bottom:7%;z-in
 .pn-step.bar{border-color:rgba(var(--mag-rgb),.3)}
 .pn-step.on{background:linear-gradient(135deg,var(--mag),var(--pink));box-shadow:0 0 12px -2px var(--pink)}
 .pn-step.now{outline:2px solid #ffe27a;outline-offset:1px}
+/* ---------- Inventar ---------- */
+.iv-panel{width:min(560px,96vw)}
+.iv-tabs{display:flex;gap:6px;margin-bottom:10px}
+.iv-tabs button{all:unset;cursor:pointer;padding:8px 12px;border-radius:10px;font:700 10px/1 var(--mono);letter-spacing:.12em;color:var(--muted);background:rgba(255,255,255,.05)}
+.iv-tabs button.on{color:#fff;background:linear-gradient(100deg,var(--vio),var(--mag))}
+.iv-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;padding:10px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 0 30px rgba(0,0,0,.5)}
+.iv-s{all:unset;position:relative;aspect-ratio:1;border-radius:9px;box-sizing:border-box;display:grid;place-items:center;cursor:grab;
+  background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--rc) 28%,transparent),rgba(20,14,30,.9));border:1.5px solid color-mix(in srgb,var(--rc) 70%,transparent);box-shadow:0 0 10px -4px var(--rc)}
+.iv-s.empty{cursor:default;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.08);box-shadow:none}
+.iv-s.new{animation:ivNew .7s var(--spring)}
+@keyframes ivNew{from{transform:scale(.2) rotate(-40deg);filter:brightness(3)}}
+.iv-s.drag{opacity:.35}
+.iv-s:hover{transform:translateY(-2px);box-shadow:0 0 18px -2px var(--rc)}
+.iv-ico{font-style:normal;font-size:15px;font-weight:800;color:var(--rc);text-shadow:0 0 8px var(--rc)}
+.iv-s>em{position:absolute;right:3px;bottom:2px;font-style:normal;font-size:8.5px;color:#fff}
+.iv-tip{position:absolute;z-index:5;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:220px;padding:9px 11px;border-radius:10px;background:rgba(8,5,14,.97);border:1px solid var(--rc);display:none;flex-direction:column;gap:4px;font-size:11.5px;line-height:1.35;color:var(--text);pointer-events:none;white-space:normal;word-break:break-word}
+.iv-s:hover .iv-tip{display:flex}
+.iv-tip em{font-style:normal;font-size:9px;letter-spacing:.12em}
+.iv-tip small{font-size:9px;color:var(--dim)}
+.iv-trash{margin:10px 0;padding:11px;text-align:center;border-radius:12px;border:1.5px dashed rgba(255,90,120,.35);font-size:10px;letter-spacing:.14em;color:#ff8aa0}
+.iv-trash.hot{background:rgba(255,60,100,.2);border-color:#ff5a7a;color:#fff}
+/* Sammelkarten */
+.qc-list{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.qc{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:8px;padding:12px 13px;border-radius:14px;min-height:170px;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--rc) 22%,#140d20),#0b0814 70%);border:1.5px solid var(--rc);box-shadow:0 0 22px -10px var(--rc)}
+.qc-top{display:flex;justify-content:space-between;font-size:9px;letter-spacing:.14em;color:var(--muted)}
+.qc-top b{color:var(--rc)}
+.qc blockquote{margin:0;flex:1;font:600 13px/1.4 var(--sans);color:#fff}
+.qc-src b{display:block;font-size:11px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qc-src small{font-size:9px;color:var(--dim)}
+.qc-holo{position:absolute;inset:0;pointer-events:none;opacity:0}
+.qc-epi .qc-holo,.qc-leg .qc-holo{opacity:1;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.22) 45%,rgba(255,122,230,.25) 50%,rgba(122,243,255,.22) 55%,transparent 70%);background-size:250% 100%;animation:holo 3.2s linear infinite;mix-blend-mode:screen}
+.qc-leg{box-shadow:0 0 34px -6px #ffc94d}
+@keyframes holo{from{background-position:120% 0}to{background-position:-120% 0}}
+.qc.big{width:min(420px,86vw);min-height:300px;padding:22px 24px;gap:14px}
+.qc.big blockquote{font-size:19px}
+.card-reveal{position:fixed;inset:0;z-index:90;display:grid;place-items:center;align-content:center;gap:16px;background:radial-gradient(circle,rgba(129,34,181,.5),rgba(7,6,11,.92) 70%);cursor:pointer}
+.card-reveal .qc{animation:crIn 1s var(--spring) both}
+@keyframes crIn{0%{transform:perspective(900px) rotateY(180deg) scale(.3);filter:brightness(4)}60%{filter:brightness(1.6)}}
+.cr-t{font-size:12px;letter-spacing:.3em;color:#fff;text-shadow:0 0 14px var(--pink);animation:qrIn .6s .5s both}
+.card-reveal[data-rar=leg] .cr-t{color:#ffc94d}
+.cr-burst{position:absolute;width:640px;height:640px;border-radius:50%;background:repeating-conic-gradient(rgba(255,255,255,.12) 0 6deg,transparent 6deg 18deg);animation:crSpin 6s linear infinite,qrIn .5s;mask:radial-gradient(circle,#000 20%,transparent 70%)}
+@keyframes crSpin{to{transform:rotate(360deg)}}
+/* ---------- Tab-Pinball ---------- */
+.pinball{position:fixed;inset:var(--chrome-h) 0 0 0;z-index:66;background:radial-gradient(900px 600px at 50% 40%,rgba(var(--vio-rgb),.35),transparent),#07060b;animation:qrIn .3s}
+.pb-cv{position:absolute;inset:0 0 34px 0;width:100%;height:calc(100% - 34px);display:block}
+.pb-help{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:10px;letter-spacing:.14em;color:var(--dim)}
+/* ---------- Lade-Minispiel ---------- */
+.mini-game{position:fixed;left:50%;bottom:9vh;z-index:58;transform:translateX(-50%);animation:mgIn .5s var(--spring)}
+.mini-game.out{animation:mgOut .3s forwards}
+@keyframes mgIn{from{transform:translate(-50%,40px) scale(.8);opacity:0}}
+@keyframes mgOut{to{transform:translate(-50%,30px) scale(.9);opacity:0}}
+.mini-game canvas{display:block;border-radius:18px;box-shadow:0 20px 60px -20px #000,0 0 40px -14px var(--mag)}

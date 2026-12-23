@@ -672,3 +672,16 @@ addEventListener('keydown', e => {
   if (k) ipcRenderer.send('kb', k);
 }, true);
 addEventListener('pointerdown', e => { if (kbOn && e.isTrusted && e.button === 0) ipcRenderer.send('kb', 'c'); }, true);
+
+/* ===== Inventar: was der Nutzer hier kopiert, landet als Gegenstand im Dulidan-Inventar (nie aus Passwortfeldern) ===== */
+document.addEventListener('copy', e => {
+  if (!e.isTrusted) return;
+  const a = document.activeElement;
+  if (a && a.tagName === 'INPUT' && /password/i.test(a.type || '')) return;
+  if (a && (a.autocomplete || '').includes('cc-')) return;
+  let text = '';
+  if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && typeof a.selectionStart === 'number') text = a.value.slice(a.selectionStart, a.selectionEnd);
+  else text = String(getSelection() || '');
+  text = text.trim();
+  if (text) ipcRenderer.send('inv', text.slice(0, 4000), document.title.slice(0, 200));
+}, true);

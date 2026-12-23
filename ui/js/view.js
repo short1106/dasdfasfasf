@@ -2,6 +2,7 @@
    WebContentsViews liegen immer über der Oberfläche. Damit Overlays und Übergänge trotzdem darüber erscheinen,
    wird die Seite fotografiert, das Foto unter die Oberfläche gelegt und die echte View versteckt.
    Aufbau: Bounds · Holds (Overlays) · Sync-Queue · Seitenwechsel (Partikel-Morph, sonst Logo-Wipe) */
+import { beginMini, endMini, miniPlayed } from './minigame.js';
 import { $, api, sleep, anim, nextFrame, hostOf } from './util.js';
 import { accentColors } from './settings.js';
 import { createMorph } from './morph.js';
@@ -118,7 +119,13 @@ async function morphTransition(t, doNav, url, gen) {
   morphRun = { t, m };
   clearSnap();
   await doNav();
+  /* Dauert das Laden, kommt ein Mini-Spiel; wer spielt, wartet bis zu 15 s auf die fertige Seite */
+  let isReady = false; ready.then(() => { isReady = true; });
+  const miniT = setTimeout(() => { if (!isReady && gen === t.navGen) beginMini(); }, 1600);
   await Promise.race([Promise.all([m.gathered, ready]), sleep(4500)]);
+  const until = performance.now() + 10500;
+  while (!isReady && miniPlayed() && gen === t.navGen && performance.now() < until) await Promise.race([ready, sleep(200)]);
+  clearTimeout(miniT); endMini();
   if (gen !== t.navGen) return m.finish();
   await sleep(anim() === 'normal' ? 220 : 480);
   const shot = t === getActive() ? await loadImg(await api.view.capture(t.id, { hidden: true })) : null;
