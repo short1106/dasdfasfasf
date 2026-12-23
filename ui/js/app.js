@@ -24,8 +24,11 @@ import { audio, feed as feedAudio, onAudio, onKick, forgetTab } from './audio.js
 import { createOverview } from './overview.js';
 import { musicState, apply as applyMusic, trackName } from './bgmusic.js';
 import { groups, ensureGroup, layoutGroups, chipBurst, tabMenu, PRESETS } from './groups.js';
-import { initAccount, syncTabs, accountCommands, ACCOUNT_PAGE } from './accountsync.js';
+import { initAccount, syncTabs, accountCommands, accountState, ACCOUNT_PAGE } from './accountsync.js';
 import { initTogether, togetherCommands } from './together.js';
+import { initFriends, friendsCommands, openFriends } from './friends.js';
+import { initWrapped, openWrapped } from './wrapped.js';
+import { initStats, bump } from './stats.js';
 
 const body = document.body, homeEl = $('#home');
 const omniInput = $('#omniInput'), bigInput = $('#bigInput'), omniForm = $('#omni'), bigForm = $('#bigbar');
@@ -75,6 +78,7 @@ async function startDisco() {
   if (!active || active.home) return toast('Spiel erst Musik oder ein Video in einem Tab ab');
   shockwave(discoBtn);
   const ok = await api.disco.start(active.id);
+  if (ok) bump('disco');
   if (!ok) toast('Disko-Modus braucht einen Tab mit Musik oder Video');
 }
 discoBtn.addEventListener('click', () => startDisco());
@@ -127,6 +131,7 @@ omniInput.addEventListener('blur', () => setTimeout(() => { if (document.activeE
 /* ===== Tabs ===== */
 async function newTab(url = null, { focus = true, intro = true, background = false, incognito = false } = {}) {
   const id = await api.tab.create({ incognito });
+  if (!incognito && !restoring) bump('tabs');
   const t = { id, url: '', title: '', favicon: null, loading: false, canBack: false, canFwd: false, home: true, hasView: false, progress: 0, scroll: 0, pw: 0, blocked: 0, zoom: 1, incognito };
   tabs.set(id, t);
   strip.add(t);
@@ -301,6 +306,7 @@ function submit(target, form) {
     return;
   }
   shockwave(form);
+  if (target.kind === 'search' && !(active && active.incognito)) bump('searches');
   if (form === bigForm) logo.shock();
   omniInput.blur(); bigInput.blur();
   const t = active;
@@ -534,6 +540,8 @@ const ACTIONS = {
   'new-tab': () => newTab(),
   incognito: () => newTab(null, { incognito: true }),
   snip: () => openSnip(active),
+  friends: () => openFriends(),
+  wrapped: () => openWrapped(),
   timetravel: () => openTime(active),
   pip: () => togglePip(),
   group: () => openGroupMenu(active),
@@ -614,7 +622,9 @@ const COMMANDS = () => [
   { icon: 'trash', name: 'Verlauf löschen', run: () => { clearHistory(); toast('Verlauf gelöscht'); } },
   { icon: 'power', name: 'Dulidan Web beenden', run: quit },
   ...accountCommands(),
-  ...togetherCommands()
+  ...togetherCommands(),
+  ...friendsCommands(),
+  { icon: 'wrapped', name: 'Dulidan Wrapped ' + new Date().getFullYear() + ' · dein Jahr im Netz', key: '', run: () => openWrapped() }
 ];
 function setAnim(v) { setSetting('anim', v); toast('Animationen: ' + v.toUpperCase()); }
 function nextAccent() {
@@ -677,6 +687,7 @@ function keyName(e) {
   if (c && e.shiftKey && k === 'h') return 'timetravel';
   if (c && e.shiftKey && k === 'p') return 'pip';
   if (c && e.shiftKey && k === 'g') return 'group';
+  if (c && e.shiftKey && k === 'f') return 'friends';
   if (c && !e.altKey) return ({ t: 'new-tab', w: 'close-tab', l: 'focus-omnibox', k: 'palette', r: 'reload', ',': 'settings', j: 'downloads', d: 'bookmark', e: 'overview', f: 'find', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', 0: 'zoom-reset', tab: e.shiftKey ? 'prev-tab' : 'next-tab' })[k];
   if (k === 'f5') return 'reload';
   if (k === 'f11') return 'fullscreen';
@@ -910,6 +921,9 @@ async function start() {
   initWallet();
   initCalc();
   initPanels({ newTab: () => newTab(), group: () => openGroupMenu(active), incognito: () => ACTIONS.incognito(), snip: () => ACTIONS.snip(), watch: () => ACTIONS.watch(), overview: () => ov.open(), passwords: () => ACTIONS.passwords(), wallet: () => ACTIONS.wallet(), calc: () => ACTIONS.calc(), translate: () => ACTIONS.translate(), maps: () => ACTIONS.maps(), palette: q => pal.open(q), downloads: ACTIONS.downloads, settings: ACTIONS.settings, replayBoot, autostart: async on => { const r = await api.autostart.set(on); if (r && r.ok === false) toast(r.msg); else toast(on ? 'Dulidan Web startet jetzt mit Windows' : 'Autostart aus'); }, clearHistory: () => { clearHistory(); toast('Verlauf gelöscht'); }, quit, toast });
+  initStats();
+  initFriends({ account: () => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) activate(ex); else newTab(ACCOUNT_PAGE); }, openTogether: () => openPanel('together', $('#btnTogether')) });
+  initWrapped({ name: () => { const a = accountState(); return (a && a.user && a.user.name) || ''; } });
   initTogether({ go: url => (active && !active.incognito ? go(active, url) : newTab(url)), account: () => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) activate(ex); else newTab(ACCOUNT_PAGE); }, toast });
   initAccount({ open: url => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) activate(ex); else newTab(url); }, newTab: url => newTab(url), toast });
   pal.initPalette({

@@ -3,7 +3,8 @@
 -- Mehrfach ausführen schadet nicht (alles mit IF NOT EXISTS / OR REPLACE).
 --
 -- Aufbau:
---   profiles  – öffentliches Profil je Konto (Name, Farbe). Für alle Dulidan-Apps.
+--   profiles  – Profil je Konto (Name, Farbe, Freundescode). Für alle Dulidan-Apps.
+--   friends, status – Freunde und Online-Status über alle Apps (nur über die Funktionen dulidan_freund*).
 --   vault     – verschlüsselter Speicher. Jede App (Spalte app) legt Einträge nach Art (kind) ab.
 --               Inhalt (data) und Schlüssel (id) sind auf dem Gerät verschlüsselt bzw. gehasht:
 --               die Datenbank sieht keine Adressen, Titel oder Einstellungen.
@@ -102,6 +103,139 @@ create table if not exists public.roles (
 alter table public.roles enable row level security;
 drop policy if exists "rolle lesen" on public.roles;
 create policy "rolle lesen" on public.roles for select using (auth.uid() = user_id);
+
+-- ===== Freunde + Online-Status – für alle Dulidan-Apps =====
+-- Jedes Profil hat einen Freundescode (8 Zeichen, ohne I/L/O/0/1). Wer ihn kennt, kann eine Anfrage schicken.
+-- Freundschaften und Status gehen NUR über die Funktionen unten (security definer): Tabellen sind direkt
+-- nicht beschreibbar und keiner sieht fremde Profile, Codes oder Status außer denen seiner Freunde.
+-- Status: jede App meldet sich alle ~60 s (Zeile je Konto + App), „online“ = in den letzten 3 Minuten.
+create or replace function public.dulidan_neuer_code() returns text language plpgsql set search_path = '' as $$
+declare a text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; c text;
+begin
+  loop
+    c := '';
+    for i in 1..8 loop c := c || substr(a, 1 + floor(random() * 31)::int, 1); end loop;
+    exit when not exists (select 1 from public.profiles where code = c);
+  end loop;
+  return c;
+end $$;
+alter table public.profiles add column if not exists code text;
+update public.profiles set code = public.dulidan_neuer_code() where code is null;
+alter table public.profiles alter column code set default public.dulidan_neuer_code();
+create unique index if not exists profiles_code on public.profiles (code);
+-- Den eigenen Code kann man nicht selbst ändern (sonst könnte man fremde Codes „besetzen“)
+create or replace function public.profil_code_fest() returns trigger language plpgsql as $$
+begin
+  new.code := old.code;
+  return new;
+end $$;
+drop trigger if exists profil_code_fest on public.profiles;
+create trigger profil_code_fest before update on public.profiles
+  for each row execute function public.profil_code_fest();
+
+create table if not exists public.friends (
+  a          uuid not null references auth.users on delete cascade,   -- hat gefragt
+  b          uuid not null references auth.users on delete cascade,   -- wurde gefragt
+  status     text not null default 'pending' check (status in ('pending', 'accepted')),
+  created_at timestamptz not null default now(),
+  primary key (a, b),
+  check (a <> b)
+);
+create index if not exists friends_b on public.friends (b);
+alter table public.friends enable row level security;
+drop policy if exists "freunde lesen" on public.friends;
+create policy "freunde lesen" on public.friends for select using (auth.uid() in (a, b));
+
+create table if not exists public.status (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  app     text not null check (app ~ '^[a-z0-9-]{1,32}$'),
+  state   jsonb not null default '{}' check (octet_length(state::text) <= 2000),
+  at      timestamptz not null default now(),
+  primary key (user_id, app)
+);
+alter table public.status enable row level security;
+drop policy if exists "status eigen lesen" on public.status;
+drop policy if exists "status eigen anlegen" on public.status;
+drop policy if exists "status eigen ändern" on public.status;
+drop policy if exists "status eigen löschen" on public.status;
+create policy "status eigen lesen"   on public.status for select using (auth.uid() = user_id);
+create policy "status eigen anlegen" on public.status for insert with check (auth.uid() = user_id);
+create policy "status eigen ändern"  on public.status for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "status eigen löschen" on public.status for delete using (auth.uid() = user_id);
+create or replace function public.status_touch() returns trigger language plpgsql as $$
+begin
+  new.at := now();
+  new.user_id := auth.uid();
+  return new;
+end $$;
+drop trigger if exists status_touch on public.status;
+create trigger status_touch before insert or update on public.status
+  for each row execute function public.status_touch();
+
+-- Anfrage per Code. Hat der andere schon gefragt, seid ihr sofort Freunde.
+create or replace function public.dulidan_freund_anfragen(p_code text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); other uuid; oname text; n int;
+begin
+  if me is null then raise exception 'Nicht angemeldet'; end if;
+  select id, name into other, oname from public.profiles
+    where code = upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  if other is null then return jsonb_build_object('ok', false, 'error', 'Diesen Code gibt es nicht'); end if;
+  if other = me then return jsonb_build_object('ok', false, 'error', 'Das ist dein eigener Code'); end if;
+  if exists (select 1 from public.friends where a = other and b = me) then
+    update public.friends set status = 'accepted' where a = other and b = me;
+    return jsonb_build_object('ok', true, 'status', 'accepted', 'name', oname);
+  end if;
+  if exists (select 1 from public.friends where a = me and b = other) then
+    return jsonb_build_object('ok', true, 'status', (select status from public.friends where a = me and b = other), 'name', oname);
+  end if;
+  select count(*) into n from public.friends where a = me or b = me;
+  if n >= 300 then return jsonb_build_object('ok', false, 'error', 'Höchstens 300 Freunde und Anfragen'); end if;
+  insert into public.friends (a, b) values (me, other);
+  return jsonb_build_object('ok', true, 'status', 'pending', 'name', oname);
+end $$;
+
+create or replace function public.dulidan_freund_annehmen(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.friends set status = 'accepted' where a = p_id and b = auth.uid();
+end $$;
+
+-- Entfernen, Anfrage ablehnen oder zurückziehen: in beide Richtungen
+create or replace function public.dulidan_freund_entfernen(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.friends where (a = auth.uid() and b = p_id) or (a = p_id and b = auth.uid());
+end $$;
+
+-- Alles in einem Abruf: eigener Code, Freunde mit Status, offene Anfragen
+create or replace function public.dulidan_freunde() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Nicht angemeldet'; end if;
+  return jsonb_build_object(
+    'code', (select code from public.profiles where id = me),
+    'now', now(),
+    'friends', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', o.id, 'name', coalesce(p.name, ''), 'color', p.color, 'role', r.role,
+        'status', f.status, 'dir', case when f.a = me then 'out' else 'in' end, 'since', f.created_at,
+        'apps', case when f.status = 'accepted' then coalesce((
+          select jsonb_agg(jsonb_build_object('app', s.app, 'state', s.state, 'at', s.at) order by s.at desc)
+          from public.status s where s.user_id = o.id and s.at > now() - interval '30 days'), '[]'::jsonb) else '[]'::jsonb end)
+        order by p.name)
+      from public.friends f
+      cross join lateral (select case when f.a = me then f.b else f.a end as id) o
+      left join public.profiles p on p.id = o.id
+      left join public.roles r on r.user_id = o.id
+      where f.a = me or f.b = me), '[]'::jsonb));
+end $$;
+
+revoke execute on function public.dulidan_freund_anfragen(text), public.dulidan_freund_annehmen(uuid),
+  public.dulidan_freund_entfernen(uuid), public.dulidan_freunde() from public, anon;
+grant execute on function public.dulidan_freund_anfragen(text), public.dulidan_freund_annehmen(uuid),
+  public.dulidan_freund_entfernen(uuid), public.dulidan_freunde() to authenticated;
 
 -- ===== Vorlage für eigene Tabellen einer App (Beispiel: Dulidan Music) =====
 -- Jede neue Tabelle MUSS Zeilen-Sicherheit haben, sonst kann jeder mit dem öffentlichen Schlüssel alles lesen.

@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('dulidan', {
   time: { list: call('time:list'), get: call('time:get'), wayback: call('time:wayback'), forget: call('time:forget'), open: call('time:open'), scroll: call('time:scroll') },
   account: { local: call('account:local'), state: call('account:state'), sync: call('account:sync') },
   together: (op, arg) => ipcRenderer.invoke('together', op, arg),
+  friends: (op, arg) => ipcRenderer.invoke('friends', op, arg),
+  wrapped: () => ipcRenderer.invoke('wrapped'),
   update: { state: call('update:state'), install: call('update:install') },
   disco: { start: call('disco:start'), stop: call('disco:stop') },
   autostart: { get: call('autostart:get'), set: call('autostart:set') },

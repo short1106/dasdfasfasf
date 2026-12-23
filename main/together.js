@@ -100,4 +100,7 @@ async function api(op, arg) {
 }
 function quit() { if (hub && hub.inRoom) hub.leave(true); stopAll(); }
 
-module.exports = { init, api, refresh, quit };
+/* Für die Freunde: offener Raum (Code ohne Bindestrich) oder '' */
+const room = () => (hub && hub.inRoom ? hub.state().code || '' : '');
+
+module.exports = { init, api, refresh, quit, room };

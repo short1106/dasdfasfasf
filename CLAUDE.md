@@ -231,6 +231,18 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
 - **Android:** eigene WebView-Ebene `https://dulidan.search/together/index.html` (`index.html`, `page.css`, `page.js`), bleibt im Raum unsichtbar am Leben und hält den WebSocket. Brücke `DwT` **nur dort** (`me/config/toTab/state/nav/hide/haptic/toast/openAccount`), Dateien nur `together/` + Schriften, `together/` steht **nicht** in `SearchProxy.FILES`. `MainActivity.tgArm()` setzt `agent.js` per `evaluateJavascript` in den aktiven Tab (Achtung: Hauptwelt, die Seite könnte `__dwT` sehen), `tgPoll` holt alle 100 ms ab. Menü-Kachel „⚇ Zusammen“ (im Raum „Zusammen · LIVE“), Zurück schließt die Ebene. `Together.kt` hält `inRoom`. `Account.me()`/`serverConfig()`.
 - **Tests:** `tests/unit/together-room.js` (zwei Hubs; `RT_BASE`/`RT_KEY` auch gegen das echte Projekt, dann über eine lokale wss-Weiterleitung), `tests/e2e/together.js` (Electron + Handy als Node-Hub: Zeiger, Video beide Richtungen ohne Echo, Reaktion, Folgen + Scroll, Inkognito, Verlassen), `tests/e2e/mobiletogether.js` (Handy-Seite im Pixel-Format, Brücke nachgebaut, plus Agent mit Touch). Nachbau `tests/fixtures/realtime-mock.js` (Port 8793, WebSocket von Hand, kein Paket). **Auf echtem Handy ungetestet.**
 
+### 3.12 Freunde + Online-Status (Desktop, gleiches Konto für alle Apps)
+- **Server** (`supabase/schema.sql`, Abschnitt „Freunde“): `profiles.code` (Freundescode, 8 Zeichen, unveränderlich), `friends(a,b,status)` nur über die security-definer-Funktionen `dulidan_freund_anfragen/annehmen/entfernen` und `dulidan_freunde()` (eine Antwort mit Code, Freunden, Anfragen und den Status der bestätigten Freunde), `status(user_id, app, state, at)` je Konto+App, eigene Zeile per Upsert. Online = `at` < 3 min und kein `state.off`. Gegen echtes PostgreSQL mit RLS geprüft (Fremde sehen nichts, direkte Schreibversuche scheitern, anon darf keine Funktion). Protokoll für andere Apps: `supabase/KONTO.md` §7, `UEBERGABE-ANDERE-APPS.md`, Baustein `konto.friends/addFriend/acceptFriend/removeFriend/setStatus/clearStatus`.
+- **PC `main/friends.js`:** holt `rpc/dulidan_freunde` alle 30 s (`DW_FRIENDS_EVERY`), Herzschlag `app=web` alle 60 s (`DW_BEAT_EVERY`) plus sofort bei Raum-/Seitenwechsel (Vergleich alle 4 s), `off` beim Beenden und vor dem Abmelden (`account.onBeforeSignOut`). Sichtbarkeit in `userData/friends.json`: `aus` (unsichtbar), `app` (online + Zusammen-Raum, Standard), `alles` (dazu Host/Titel des aktiven Tabs, nie Inkognito). Meldungen (`friend-note`): Anfrage, angenommen, online, im Raum. `account.rest()` ist der angemeldete REST-Zugang.
+- **UI `ui/js/friends.js` + `css/friends.css`:** Knopf `#btnFriends` (grüne Zahl = online, pinke hüpfende Zahl = Anfragen), Panel `#friends` (Code zum Kopieren, Hinzufügen per Code, Anfragen annehmen/ablehnen, Liste online zuerst mit App-Abzeichen und „hört …“/„im Raum …“, „Beitreten“ → `together join`, Entfernen mit zweitem Klick, Sichtbarkeit), `Strg+Umschalt+F`, Palette „Freunde“, „Freundescode kopieren“, „Raum von X beitreten“.
+- **Android:** noch nicht. Test `tests/e2e/friends.js` (zweites Konto „Max“ in Node, Nachbau `supabase-mock.js` mit rpc + `/__status`).
+
+### 3.13 Dulidan Wrapped (Desktop)
+- Jahresrückblick als Story im Vollbild (`ui/js/wrapped.js`, `css/wrapped.css`, Ebene `#wrapped`, View per `hold('wrapped')`): Intro (Jahreszahl), Seitenaufrufe, Top 5 als Balken-Rennen, Uhrzeit (24 Strahlen, Typ Nachteule/Frühaufsteher/…), Soundtrack (Minuten Musik, Disko-Starts), Deine Welt (Design, Lesezeichen, Zeitreise-Stände, Freunde, Tabs, Suchen), Surf-Typ (aus den Top-Seiten: Beat-Jäger, Kino-Kopf, Code-Magier, …), Abschluss mit Teilen-Karte 1080×1920 (Canvas → `snip:save`).
+- Hintergrund: Canvas mit Warp-Sternen und zwei Farbwolken je Folie, pumpt mit Kicks aus `audio.js`. 7 s je Folie, Klick rechts weiter, links zurück, halten = Pause, ←/→, Esc.
+- Daten nur lokal: Verlauf (`n`, `t`, nur echte Websites), Lesezeichen, `ui/js/stats.js` (`dw_stats_<jahr>`: Tabs, Suchen, Disko, Screenshots, Räume, Musik-Sekunden, aktive Minuten je Stunde/Tag; zählt erst ab Einbau, daher „seit …“), IPC `wrapped` (Zeitreise-Stände, Anzahl Freunde).
+- Palette „Dulidan Wrapped …“, im Dezember/Januar Chip `#wrChip` oben auf der Startseite. Test in `tests/e2e/friends.js`.
+
 ### 3.9 Dulidan Maps `shared/maps/` (Desktop)
 - **Aufruf:** `maps …` in der Adressleiste. Der Shortcut zeigt jetzt auf Dulidan Maps statt Google Maps, ebenso die Startseiten-Karte „Dulidan Maps“, Palette und Menü. Die Adressleiste zeigt „Maps · ort“.
 - **Karte:** MapLibre GL **5.24** (bewusst die 5er-Reihe, Version 6 ist neu). Main liefert sie unter `/vendor/maplibre/` aus.
@@ -396,7 +408,7 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
   - Akzent: 6 Presets plus „eigene Farbe“ über den Spektrum-Regler (`SpectrumBar` in `Panels.kt`). `Dw.apply(key, custom)` leitet die drei Töne ab wie der Desktop.
   - **Widget-Farbe:** „Wie App“, ein Akzent oder eigene Farbe. `SearchWidget` zeichnet Rand, Mikro- und Rechner-Knopf als Bitmap in dieser Farbe, weil sich Verläufe in RemoteViews nicht umfärben lassen.
   - Bei jedem Farbwechsel ruft die App `SearchWidget.refresh()`.
-- **Auf Android fehlen noch:** Disko-Modus, Musik-Analyse, Passwörter/Autofill, die Designs. Vorher fragen. Maps, Übersetzer, Konto + Sync, Lesezeichen, Zeitreise und Zusammen surfen sind drin.
+- **Auf Android fehlen noch:** Disko-Modus, Musik-Analyse, Passwörter/Autofill, die Designs. Vorher fragen. Maps, Übersetzer, Konto + Sync, Lesezeichen, Zeitreise und Zusammen surfen sind drin. Freunde und Wrapped fehlen noch.
 
 ---
 
@@ -444,6 +456,7 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
   - `kazakh.js`: Design Қазақстан (Hellblau/Gold, Sonne, Steppe, Ornament, Texte, Logo mit Adler, Wechsel)
   - `russia.js`: Design Россия (Farben, Kuppeln, Schnee, Texte, Logo, Wechsel Japan → Russland → Dulidan)
   - `together.js` / `mobiletogether.js`: Zusammen surfen (siehe 3.11), brauchen `node tests/fixtures/realtime-mock.js` (8793), `together.js` zusätzlich `supabase-mock.js` und `disco/server.js`
+  - `friends.js`: Freunde (Code, Anfrage, Annehmen, Online in Music, Raum beitreten, Sichtbarkeit, offline, Entfernen) und Wrapped (alle Folien, Karte, Zurück, Esc), braucht `supabase-mock.js` + `realtime-mock.js`
   - `account.js`: Dulidan-Konto (registrieren, Server sieht nur Datensalat, zweites Gerät liest/schreibt, Löschen beidseitig, Design kommt an, Abmelden, falsches Passwort), braucht `node tests/fixtures/supabase-mock.js`
   - `mobileaccount.js`: Konto-Seite im Handy-Format
   - `mobiletime.js`: Zeitreise-Seite im Handy-Format (`/api/time` nachgebaut: Jetzt, Wischen zum eigenen Stand mit Preis/Diff/Lesestelle, Regler zum Archiv, Öffnen, Zurück)
@@ -542,6 +555,7 @@ Der Nutzer findet die Idee „geil“: ein Modus **ohne Video**, nur Motion-Art-
 - Offene Frage Passwörter: nur einfüllen statt automatisch anmelden?
 - Weitere Ideen, die schon vorgeschlagen wurden und noch nicht entschieden sind:
   - ~~Sync zwischen PC und Handy~~ → erledigt (3.10)
+  - ~~Dulidan Wrapped~~ und ~~Freunde + Online-Status~~ → am PC erledigt (3.12, 3.13). Android offen (erst fragen).
   - ~~Multiplayer „Zusammen surfen“~~ → erledigt mit Crossplay PC ↔ Handy (3.11). Ideen offen: Markierungen/Text-Highlights teilen, Sprach-Chat.
   - ~~Zeitreise für Webseiten~~ → am PC und auf Android erledigt (siehe „Weitere Desktop-Funktionen“ und `TimeTravel.kt`). Ursprüngliche Idee: eigene Besuche als Schnappschüsse mit Zeitstrahl, fremde Stände über das Internet Archive (Wayback/CDX), Text-Vergleich. „In die Zukunft“ nur für einzelne Seiten.
   - Passwörter und Autofill fürs Handy (mit Fingerabdruck)

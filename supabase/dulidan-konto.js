@@ -157,6 +157,18 @@ export function createKonto({ url, key, app, state }) {
       }
       return out;
     },
+    /* ===== Freunde + Online-Status (für alle Apps gleich, siehe KONTO.md) ===== */
+    /* {code, now, friends:[{id, name, color, role, status: pending|accepted, dir: in|out, apps:[{app, state, at}]}]}
+       online = at jünger als 3 Minuten (gegen now rechnen) und state.off nicht gesetzt */
+    friends: () => authed('POST', '/rest/v1/rpc/dulidan_freunde', { body: {} }),
+    /* → {ok, status, name} oder {ok:false, error}. Code mit oder ohne Bindestrich */
+    addFriend: code => authed('POST', '/rest/v1/rpc/dulidan_freund_anfragen', { body: { p_code: String(code) } }),
+    acceptFriend: id => authed('POST', '/rest/v1/rpc/dulidan_freund_annehmen', { body: { p_id: id } }),
+    removeFriend: id => authed('POST', '/rest/v1/rpc/dulidan_freund_entfernen', { body: { p_id: id } }),
+    /* Herzschlag dieser App, etwa alle 60 s: {what:'hört', detail:'Titel – Künstler', room?} (max. 2000 Zeichen) */
+    setStatus: state => authed('POST', '/rest/v1/status', { body: { app, state: state || {} }, prefer: 'resolution=merge-duplicates,return=minimal' }),
+    /* Beim Beenden/Abmelden: sofort offline statt erst nach 3 Minuten */
+    clearStatus: () => authed('POST', '/rest/v1/status', { body: { app, state: { off: true } }, prefer: 'resolution=merge-duplicates,return=minimal' }),
     /* Für eigene Tabellen der App (mit RLS, siehe schema.sql): fertiger Zugang mit Anmelde-Token */
     rest: (method, path, o) => authed(method, '/rest/v1/' + String(path).replace(/^\//, ''), o)
   };

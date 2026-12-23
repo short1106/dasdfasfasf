@@ -48,6 +48,8 @@ Die Vorlage und die maßgebliche Umsetzung liegen im Repo `short1106/dasdfasfasf
 | `profiles` | `name`, `color`, für alle Apps gleich | eigenes Profil lesen und ändern |
 | `vault` | verschlüsselter Speicher: `app, kind, id, data, deleted, srv` | eigene Zeilen. `user_id` und `srv` setzt die Datenbank. Höchstens 20.000 Einträge pro Konto und App |
 | `roles` | `dev`, `admin` oder `tester` | nur die eigene lesen. Vergeben nur im Supabase-SQL-Editor, keine App kann sie setzen |
+| `friends` | Freundschaften `a → b`, `pending`/`accepted` | nur über die Funktionen `dulidan_freund_*` (siehe unten), direkt nicht beschreibbar |
+| `status` | Online-Status je Konto **und App**: `app, state (JSON), at` | eigene Zeile schreiben. Freunde lesen sie nur über `dulidan_freunde()` |
 
 Der Besitzer (`short1106`) hat die Rolle `dev`.
 
@@ -66,9 +68,28 @@ await konto.put('playlist', 'lieblinge', { songs: [...] });  // verschlüsselt, 
 await konto.put('playlist', 'alt', { del: true }, true);     // löschen als Grabstein
 const neu = await konto.pull(letzterSrv);                    // [{kind, id, obj, deleted, srv}], srv des letzten Eintrags merken
 const role = (await konto.rest('GET', 'roles?select=role'))[0]?.role;   // 'dev' | 'admin' | 'tester' | undefined
+await konto.setStatus({ what: 'hört', detail: 'Song – Künstler' });   // Herzschlag, siehe „Freunde“
 await konto.profile(); await konto.setProfile({ name, color });
 await konto.signOut();
 ```
+
+## Freunde + Online-Status (Pflicht für jede App, damit sich alles wie ein Universum anfühlt)
+- Jedes Konto hat einen **Freundescode** (8 Zeichen, angezeigt als `ABCD-2345`). Freunde gelten in **allen** Apps.
+- **Herzschlag:** Solange die App offen ist, etwa alle **60 s** `konto.setStatus({...})`. Online = letzter Herzschlag jünger als **3 Minuten**. Beim Schließen/Abmelden `konto.clearStatus()`.
+- **Was in `state` gehört** (höchstens 2000 Zeichen, nichts Geheimes, das sehen alle Freunde):
+  - `what`: kurzes Verb, z. B. `'hört'`, `'baut'`, `'surft'`, `'zusammen'`
+  - `detail`: z. B. `'Neon Nights – Dulidan'` (Song) oder Projektname
+  - `room`: Code eines Zusammen-Raums (7 Zeichen ohne Bindestrich), dann zeigt Dulidan Web „Beitreten“
+  - `off: true` = unsichtbar/offline
+- Einstellung „Was Freunde von dir sehen“ anbieten: Unsichtbar / Online / Auch was ich gerade mache. Dulidan Web macht es genauso.
+- Anzeige-Namen der Apps: `web` → Dulidan Web, `music` → Dulidan Music, `works` → Dulidan Works.
+```js
+const { code, friends } = await konto.friends();   // friends: [{id, name, color, role, status, dir, apps:[{app, state, at}]}]
+await konto.addFriend('ABCD-2345');                // → {ok, status:'pending'|'accepted', name} oder {ok:false, error}
+await konto.acceptFriend(id); await konto.removeFriend(id);   // removeFriend = auch ablehnen/zurückziehen
+setInterval(() => konto.setStatus({ what: 'hört', detail: titel }), 60000);
+```
+- Ohne Baustein: `POST /rest/v1/rpc/dulidan_freunde` (Body `{}`), `…/dulidan_freund_anfragen` (`{p_code}`), `…/dulidan_freund_annehmen` / `…/dulidan_freund_entfernen` (`{p_id}`), Status `POST /rest/v1/status` mit `Prefer: resolution=merge-duplicates`, Body `{app, state}`.
 
 ## Eigene Tabellen (wenn der Tresor nicht reicht)
 - Zum Beispiel öffentliche Playlists oder gemeinsame Projekte, also Daten, die andere sehen sollen.

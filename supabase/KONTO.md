@@ -55,3 +55,13 @@ insert into public.roles (user_id, role) select id, 'dev' from auth.users where 
   on conflict (user_id) do update set role = excluded.role;
 ```
 Wichtig für echte Sonderrechte: Was eine Rolle darf, muss die **Datenbank** prüfen (RLS-Regel mit `exists (select 1 from public.roles where user_id = auth.uid() and role = 'dev')`), nicht nur die App. Die App zeigt nur an.
+
+## 7. Freunde + Online-Status (Tabellen `friends`, `status`)
+- Jedes Profil hat einen **Freundescode** `profiles.code` (8 Zeichen aus `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, anzeigen als `ABCD-2345`), unveränderlich.
+- Freundschaft nur über Funktionen (security definer, nur angemeldet):
+  - `rpc/dulidan_freund_anfragen {p_code}` → `{ok, status, name}` bzw. `{ok:false, error}`. Hat der andere schon gefragt → sofort `accepted`. Höchstens 300 Freunde + Anfragen.
+  - `rpc/dulidan_freund_annehmen {p_id}`, `rpc/dulidan_freund_entfernen {p_id}` (auch ablehnen/zurückziehen).
+  - `rpc/dulidan_freunde {}` → `{code, now, friends:[{id, name, color, role, status, dir, since, apps:[{app, state, at}]}]}`. `apps` nur bei bestätigten Freunden, nur Stände der letzten 30 Tage.
+- Status: eine Zeile je Konto und App, `POST /rest/v1/status` mit `Prefer: resolution=merge-duplicates`, Body `{app, state}`. `at` und `user_id` setzt die Datenbank. Online = `now − at < 3 min` und kein `state.off`.
+- Fremde sehen weder Profile noch Codes noch Status. Direktes Schreiben in `friends` ist gesperrt (geprüft gegen echtes PostgreSQL mit RLS).
+

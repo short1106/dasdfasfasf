@@ -188,8 +188,10 @@ function signOutLocal(reason) {
   lastErr = reason || '';
   send('account', publicState());
 }
+let beforeOut = async () => {};
 async function signOut() {
   const sec = secret();
+  await beforeOut().catch(() => {});
   /* Eigene Tabs vom Konto nehmen, damit andere Geräte keine Leiche sehen */
   try {
     if (sec && sec.keys) await authed('POST', '/rest/v1/vault', { body: [{ app: APP, kind: 'tabs', id: recId(sec.keys, 'tabs', S.deviceId), data: seal(sec.keys, 'tabs', { t: Date.now(), del: true }), deleted: true }], prefer: 'resolution=merge-duplicates,return=minimal' });
@@ -356,4 +358,8 @@ function init({ userData, emit }) {
 }
 function flush() { if (S && S.user && dirty) return syncNow(); }
 
-module.exports = { init, api, setLocal, syncNow, flush, state: publicState, _crypto: { deriveKeys, recId, seal, open } };
+/* Für andere Teile (Freunde): angemeldete REST-Aufrufe und ein Haken vor dem Abmelden */
+const rest = (method, p, opts) => authed(method, p, opts);
+const onBeforeSignOut = f => { beforeOut = f; };
+
+module.exports = { init, api, setLocal, syncNow, flush, rest, onBeforeSignOut, state: publicState, _crypto: { deriveKeys, recId, seal, open } };

@@ -138,4 +138,12 @@ function realUrl(url) {
   return m && (url.startsWith(WAYBACK() + '/web/') || /^https:\/\/web\.archive\.org\//.test(url)) ? m[1] : url;
 }
 
-module.exports = { init, record, leave, list, get, forget, wayback, waybackUrl, realUrl, priceOf };
+/* Für Wrapped: wie viele Stände dieses Jahr, von wie vielen Seiten */
+function stats() {
+  const from = new Date(new Date().getFullYear(), 0, 1).getTime();
+  let snaps = 0, pages = 0;
+  for (const e of Object.values(IDX)) { const n = e.snaps.filter(s => s.t >= from).length; snaps += n; if (n) pages++; }
+  return { snaps, pages };
+}
+
+module.exports = { init, record, leave, list, stats, get, forget, wayback, waybackUrl, realUrl, priceOf };

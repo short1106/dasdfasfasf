@@ -5,6 +5,7 @@
 import { $, h, api, toast, anim } from './util.js';
 import { burst } from './fx.js';
 import { sfx } from './sound.js';
+import { bump } from './stats.js';
 import * as view from './view.js';
 
 const COLORS = ['#ff7ae6', '#ff3d71', '#ffd24d', '#3ddc97', '#4da3ff', '#ffffff'];
@@ -225,6 +226,7 @@ async function save(folderBtn) {
   if (!S || !S.editor) return;
   const file = await api.snip.save(png()).catch(() => null);
   if (!file) return toast('Speichern ging nicht');
+  bump('snips');
   sfx('fire');
   const r = S.wrap.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, { n: 70, speed: 8 });
   toast('💾 Gespeichert: ' + file.split(/[\\/]/).slice(-2).join('\\'));

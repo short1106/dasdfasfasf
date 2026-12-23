@@ -3,6 +3,7 @@
    Verbindung und Seiten-Agent laufen im Main-Prozess (main/together.js), hier nur Anzeige und Befehle. */
 import { $, h, api, toast, hostOf, scramble, anim } from './util.js';
 import { registerPanel, openPanel, closePanel, panelOpen } from './panels.js';
+import { bump } from './stats.js';
 
 let st = { status: 'off', members: [] }, ctx = null, known = new Set();
 const REACTS = ['🔥', '❤️', '😂', '😮', '👏', '💜'];
@@ -103,8 +104,12 @@ function copy(quiet) {
 }
 
 /* ===== Zustand aus Main ===== */
+let lastRoom = '';
 function set(s) {
   if (!s) return;
+  /* Neuer Raum → zählt für Wrapped (einmal je Raum, Zwischenstände beim Verbinden zählen nicht) */
+  if (s.status === 'off') lastRoom = '';
+  else if (s.code && s.code !== lastRoom) { lastRoom = s.code; bump('rooms'); }
   const before = known, now = new Set((s.members || []).filter(m => !m.me).map(m => m.key));
   if (s.status === 'live' && st.status === 'live') {
     for (const m of s.members) if (!m.me && !before.has(m.key)) toast(`${m.name} ist da · ${PLAT[m.platform] || ''}`);
