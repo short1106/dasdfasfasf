@@ -31,6 +31,7 @@ import { initGraffiti, graffitiCommands } from './graffiti.js';
 import { initFun, showQR, hit as comboHit, loading as funLoading, toggleCrt } from './fun.js';
 import { initPiano, togglePiano } from './piano.js';
 import { initInventory, onInv, invCommands } from './inventory.js';
+import { initTools, toolCommands, onArchaeo, archNav, archRefresh, capsuleSave } from './tools.js';
 import { initPinball, startPinball } from './pinball.js';
 import { initFriends, friendsCommands, openFriends } from './friends.js';
 import { initWrapped, openWrapped } from './wrapped.js';
@@ -355,6 +356,7 @@ function leaveHome(t) {
 
 /* ===== Toolbar + Ladebalken ===== */
 function updateToolbar() {
+  archRefresh();
   const t = active;
   if (!t) return;
   $('#btnBack').disabled = !(t.canBack || (t.home && t.hasView));
@@ -589,6 +591,7 @@ const ACTIONS = {
   maps: (q = '') => newTab(MAPS_PAGE + (q ? '?q=' + encodeURIComponent(q) : '')),
   qr: () => { if (active && !active.home && active.url && /^https?:/.test(active.url)) showQR(active.url, active.title); else toast('Öffne zuerst eine Webseite'); },
   piano: () => togglePiano(),
+  capsule: () => capsuleSave(),
   destroy: () => api.destroy().then(r => { if (!r) toast('Öffne zuerst eine Webseite zum Zerstören'); }),
   inventory: () => openPanel('inv', $('#btnInv')),
   pinball: () => startPinball()
@@ -650,6 +653,7 @@ const COMMANDS = () => [
   ...graffitiCommands(),
   { icon: 'globe', name: 'QR-Code fürs Handy', key: '', run: () => ACTIONS.qr() },
   ...invCommands(),
+  ...toolCommands(),
   { icon: 'bolt', name: 'Webseiten-Destruktor', key: 'Strg ⇧ X', run: () => ACTIONS.destroy() },
   { icon: 'orbit', name: 'Tab-Pinball', key: '', run: () => ACTIONS.pinball() },
   { icon: 'moon', name: 'Neon-Darkmode für alle Seiten ' + (settings.neon ? 'aus' : 'an'), key: '', run: () => { setSetting('neon', !settings.neon); toast(settings.neon ? 'Neon-Darkmode an: helle Seiten werden dunkel' : 'Neon-Darkmode aus'); } },
@@ -725,6 +729,7 @@ function keyName(e) {
   if (c && e.shiftKey && k === 'f') return 'friends';
   if (c && e.shiftKey && k === 'k') return 'piano';
   if (c && e.shiftKey && k === 'x') return 'destroy';
+  if (c && e.shiftKey && k === 'o') return 'capsule';
   if (c && !e.altKey) return ({ t: 'new-tab', w: 'close-tab', l: 'focus-omnibox', k: 'palette', r: 'reload', ',': 'settings', j: 'downloads', d: 'bookmark', e: 'overview', f: 'find', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', 0: 'zoom-reset', tab: e.shiftKey ? 'prev-tab' : 'next-tab' })[k];
   if (k === 'f5') return 'reload';
   if (k === 'f11') return 'fullscreen';
@@ -764,6 +769,7 @@ api.on(e => {
   switch (e.type) {
     case 'combo': comboHit('link'); break;
     case 'inv': onInv(e); break;
+    case 'archaeo': onArchaeo(e); break;
     case 'destroy-on': toast('DESTRUKTOR AKTIV · 1–4 Waffen · Esc fertig · Neu laden repariert alles'); break;
     case 'design-saved': toast(e.error || 'Design gespeichert: ' + e.file.split(/[\\/]/).pop()); break;
     case 'tab':
@@ -773,6 +779,7 @@ api.on(e => {
       break;
     case 'nav-start':
       if (!t) return;
+      archNav(t.id, e.url);
       if (!t.loading) startProgress(t);
       if (t === active && view.isShown(t.id) && !t.transitioning && performance.now() - (t.revealAt || 0) > 1500) view.transition(t, async () => {}, e.url);
       break;
@@ -968,6 +975,7 @@ async function start() {
   initFun({ isHome: () => !active || active.home });
   initPiano();
   initInventory();
+  initTools({ activeId: () => active && active.id, open: url => newTab(url), navigate: url => active && go(active, url), onOverdrive: on => { document.documentElement.dataset.anim = on ? 'aus' : settings.anim; } });
   initPinball({ tabs: () => strip.ids().map(id => tabs.get(id)).filter(t => t && !t.home).map(t => ({ title: t.title || hostOf(t.url || ''), favicon: t.favicon })) });
   const neonCfg = () => api.neon({ on: !!settings.neon, off: settings.neonOff || [] }).catch(() => {});
   onSettings(k => { if (k === 'neon' || k === 'neonOff') neonCfg(); });

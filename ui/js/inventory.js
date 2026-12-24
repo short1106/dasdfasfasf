@@ -97,8 +97,8 @@ function render() {
     trash.addEventListener('dragover', ev => { ev.preventDefault(); trash.classList.add('hot'); });
     trash.addEventListener('dragleave', () => trash.classList.remove('hot'));
     trash.addEventListener('drop', ev => { ev.preventDefault(); trash.classList.remove('hot'); const id = Number(ev.dataTransfer.getData('application/x-dw-inv')); S.items = S.items.filter(x => x.id !== id); save(); paintBadge(); render(); });
-    b.replaceChildren(tabs, h('p', { class: 'tg-txt dim' }, 'Alles, was du auf Webseiten kopierst, landet hier. Klick = wieder in die Zwischenablage, ziehen = sortieren, auf die Adressleiste ziehen = suchen.'), grid, trash,
-      S.items.length ? h('button', { class: 'btn ghost fx', onclick: () => { S.items = []; save(); paintBadge(); render(); } }, 'Inventar leeren') : null);
+    b.replaceChildren(...[tabs, h('p', { class: 'tg-txt dim' }, 'Alles, was du auf Webseiten kopierst, landet hier. Klick = wieder in die Zwischenablage, ziehen = sortieren, auf die Adressleiste ziehen = suchen.'), grid, trash,
+      S.items.length ? h('button', { class: 'btn ghost fx', onclick: () => { S.items = []; save(); paintBadge(); render(); } }, 'Inventar leeren') : null].filter(Boolean));
   } else {
     b.replaceChildren(tabs, S.cards.length ? h('div', { class: 'qc-list', id: 'invCards' }, ...S.cards.map(c => card(c)))
       : h('p', { class: 'tg-txt dim' }, 'Noch keine Karten. Markiere auf einer Webseite einen Satz, Rechtsklick → „Als Zitat-Karte sammeln“. Jede Karte hat eine zufällige Seltenheit: Gewöhnlich, Rar, Episch oder Legendär.'));

@@ -286,6 +286,13 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
 - **Lade-Minispiel** (`ui/js/minigame.js`, Einstellung `miniGame`): im Partikel-Übergang nach 1,6 s ohne fertige Seite, abwechselnd Runner (Leertaste/Klick) und Breakout (Maus/←→). Wer spielt, lässt den Übergang bis zu 15 s auf die Seite warten (`view.js`).
 - Test `tests/e2e/fun2.js` (Server 8790).
 
+### 3.20 Werkzeuge (Desktop)
+- **Notfall-Kapsel** (`main/tools.js` + `ui/js/tools.js`, Knopf `#btnCapsule`, Panel `#capsule`, `Strg+Umschalt+O`, Palette): `wc.savePage(…, 'MHTML')` (Bilder inklusive) + Vorschau-JPEG nach `userData/capsule/` (`index.json`, höchstens 200, gleiche Adresse ersetzt), nie Inkognito. Öffnen als `file://…mhtml` im Tab (MHTML läuft ohne Skripte). Der Tab kommt von der Oberfläche mit (`cap-save` + ID), weil Main `activeId` erst nach dem Übergang setzt.
+- **Seiten-Archäologe:** `did-navigate` mit 404/410 oder `did-fail-load` (Name nicht auflösbar, Verbindung abgelehnt/weg, Zeitüberschreitung) → `tools.dig(url)` fragt Wayback-CDX (letzter 200er-Stand, 20 min Zwischenspeicher, `DW_WAYBACK_BASE`) → UI `archaeo` → Pille `#btnArch` „ARCHIV TT.MM.JJJJ“. **Nur Angebot, nie automatisch umleiten.** Nicht im Inkognito. Verfällt bei der nächsten Navigation.
+- **Temp-Mail** (Knopf `#btnMail`, Panel `#tmail`): Wegwerf-Adresse bei **mail.tm** (`api.mail.tm`, frei, ohne Anmeldung; Main über `net.fetch`, nicht über den Such-Proxy). Konto = Zufallsname + Zufallspasswort, gespeichert in `userData/tempmail.json`, Token wird bei 401 neu geholt. Abruf alle 6 s bei offenem Panel, sonst 30 s; Zähler `#mailBadge`. Mails nur als Text (HTML → Text in Main), Links als Knöpfe, **Klick öffnet im Tab, nie automatisch**, keine automatischen Anmeldungen irgendwo. „Löschen“ löscht das Konto auch bei mail.tm. Test-Haken `DW_TMAIL_BASE`.
+- **Akku-Notstrom** (Einstellung `overdrive`, Standard an): Battery-API, unter 15 % ohne Ladekabel → `html.overdrive` (alles schwarz, grüne Drahtgitter-Kanten, aktiver Tab rot, WebGL-Nebel/Logo/FX aus, `data-anim=aus` ohne die Einstellung zu ändern, Schild `#odTag`). Palette „Notstrom-Modus testen (20 s)“.
+- Test `tests/e2e/tools.js` (eigener Server 8789 mit mail.tm- und Wayback-Nachbau). **Gegen das echte mail.tm/Internet Archive ungetestet.**
+
 ### 3.9 Dulidan Maps `shared/maps/` (Desktop)
 - **Aufruf:** `maps …` in der Adressleiste. Der Shortcut zeigt jetzt auf Dulidan Maps statt Google Maps, ebenso die Startseiten-Karte „Dulidan Maps“, Palette und Menü. Die Adressleiste zeigt „Maps · ort“.
 - **Karte:** MapLibre GL **5.24** (bewusst die 5er-Reihe, Version 6 ist neu). Main liefert sie unter `/vendor/maplibre/` aus.

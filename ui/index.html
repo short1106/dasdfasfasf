@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="css/kazakh.css">
 <link rel="stylesheet" href="css/race.css">
 <link rel="stylesheet" href="css/fun.css">
+<link rel="stylesheet" href="css/tools.css">
 <script src="../shared/shapes.js"></script>
 <script src="js/music.js"></script>
 <script src="../shared/qr.js"></script>
@@ -40,6 +41,8 @@
   <symbol id="i-pip" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><rect x="11.5" y="11" width="8" height="6" rx="1.2" fill="currentColor" stroke="none" opacity=".85"/></symbol>
   <symbol id="i-watch" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2"/></symbol>
   <symbol id="i-spray" viewBox="0 0 24 24"><rect x="5" y="9" width="8" height="12" rx="2"/><path d="M7 9V6h4v3M9 6V4h3M16 5h.01M19 3h.01M18 8h.01M21 6h.01M16 11h.01"/></symbol>
+  <symbol id="i-capsule" viewBox="0 0 24 24"><path d="M8.5 3.5h7a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-7a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4zM4.5 12h15M10 8h4M12 15v2.5"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><path d="M3.5 6.5h17v11h-17zM3.5 7l8.5 6.5L20.5 7M15 17.5l2.5-3"/></symbol>
   <symbol id="i-chest" viewBox="0 0 24 24"><path d="M3.5 10.5h17v8a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5zM3.5 10.5V9a5 5 0 0 1 5-5h7a5 5 0 0 1 5 5v1.5M10 10.5v3h4v-3"/></symbol>
   <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3M21 14v.01M14 21h.01M17.5 17.5V21H21v-3.5"/></symbol>
   <symbol id="i-snip" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.8"/><circle cx="6" cy="18" r="2.8"/><path d="M8.2 7.8L20 17M8.2 16.2L20 7M13 12h.01"/></symbol>
@@ -154,6 +157,9 @@
       <div class="tool-group">
         <button class="disco-btn fx" id="btnDisco" data-cursor="DISKO · STRG ⇧ M" aria-label="Disko-Modus" hidden><svg><use href="#i-disco"/></svg><span>DISKO</span><i class="eq"><b></b><b></b><b></b></i></button>
         <button class="icon-btn fx mag" id="btnPip" data-cursor="BILD-IN-BILD · STRG ⇧ P" data-ico="pop" aria-label="Bild-in-Bild" hidden><svg><use href="#i-pip"/></svg></button>
+        <button class="arch-btn fx" id="btnArch" data-cursor="SEITEN-ARCHÄOLOGE" aria-label="Archiv-Stand ansehen" hidden><svg><use href="#i-time"/></svg><span>ARCHIV</span></button>
+        <button class="icon-btn fx" id="btnCapsule" data-cursor="NOTFALL-KAPSEL · STRG ⇧ O" data-ico="pop" aria-label="Notfall-Kapsel"><svg><use href="#i-capsule"/></svg></button>
+        <button class="icon-btn fx" id="btnMail" data-cursor="TEMP-MAIL" data-ico="wiggle" aria-label="Temp-Mail"><svg><use href="#i-mail"/></svg><b class="badge" id="mailBadge" hidden></b></button>
         <button class="icon-btn fx" id="btnInv" data-cursor="INVENTAR" data-ico="pop" aria-label="Inventar"><svg><use href="#i-chest"/></svg><b class="badge" id="invBadge" hidden></b></button>
         <button class="icon-btn fx mag" id="btnGraffiti" data-cursor="GRAFFITI" data-ico="wiggle" aria-label="Graffiti-Gästebuch"><svg><use href="#i-spray"/></svg><b class="badge" id="gfBadge" hidden></b></button>
         <button class="icon-btn fx mag" id="btnSnip" data-cursor="SCREENSHOT · STRG ⇧ S" data-ico="pop" aria-label="Screenshot"><svg><use href="#i-snip"/></svg></button>
@@ -284,6 +290,14 @@
 <aside class="panel panel-side iv-panel" id="inv" hidden>
   <div class="panel-head stg"><h2>Inventar</h2><button class="icon-btn sm fx" data-close aria-label="Schließen" data-ico="spin"><svg><use href="#i-x"/></svg></button></div>
   <div class="panel-body stg" id="invBody"></div>
+</aside>
+<aside class="panel panel-side" id="capsule" hidden>
+  <div class="panel-head stg"><h2>Notfall-Kapsel</h2><button class="icon-btn sm fx" data-close aria-label="Schließen" data-ico="spin"><svg><use href="#i-x"/></svg></button></div>
+  <div class="panel-body stg" id="capBody"></div>
+</aside>
+<aside class="panel panel-side" id="tmail" hidden>
+  <div class="panel-head stg"><h2>Temp-Mail</h2><button class="icon-btn sm fx" data-close aria-label="Schließen" data-ico="spin"><svg><use href="#i-x"/></svg></button></div>
+  <div class="panel-body stg" id="mailBody"></div>
 </aside>
 <aside class="panel panel-side" id="graffiti" hidden>
   <div class="panel-head stg"><h2>Graffiti-Gästebuch</h2><button class="icon-btn sm fx" data-close aria-label="Schließen" data-ico="spin"><svg><use href="#i-x"/></svg></button></div>

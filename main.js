@@ -25,6 +25,7 @@ const graffiti = require('./main/graffiti.js');
 const { pageMenu } = require('./main/contextmenu.js');
 const { exportDesign } = require('./main/designexport.js');
 const neon = require('./main/neondark.js');
+const tools = require('./main/tools.js');   /* Notfall-Kapsel, Seiten-Archäologe, Temp-Mail */
 const DESTROY_AGENT = fs.readFileSync(path.join(__dirname, 'main', 'destroy-agent.js'), 'utf8');
 /* Destruktor in die sichtbare Seite setzen (isolierte Welt 1345); Spuren bleiben bis zum Neuladen */
 function destroyPage(wc) {
@@ -128,6 +129,13 @@ async function searchProxy(req, u) {
     if (process.env.DW_DEBUG) console.log('[proxy]', href, e.message);
     return Response.json({ status: 599, body: '' });
   }
+}
+/* Seiten-Archäologe: Main fragt das Archiv, die Oberfläche zeigt nur ein Angebot (Inkognito: gar nicht) */
+async function offerArchive(t, url, code) {
+  if (t.incognito || !/^https?:/i.test(url)) return;
+  const r = await tools.dig(url);
+  if (!r || !t.view || t.view.webContents.isDestroyed()) return;
+  ui('archaeo', { id: t.id, url, code, ts: r.ts, href: r.href });
 }
 function serveApp(ses) {
   const allowed = [path.join(ROOT, 'ui') + path.sep, path.join(ROOT, 'assets') + path.sep, path.join(ROOT, 'shared') + path.sep];
@@ -273,9 +281,12 @@ function wire(t, wc) {
   });
   neon.wire(wc);
   wc.on('dom-ready', () => { ui('dom-ready', { id: t.id }); if (t.id === activeId) together.refresh(); if (kbOn) wc.send('kb:on', true); });
+  /* Seiten-Archäologe: verschwundene Seite (404/410) → Archiv-Stand anbieten, nie automatisch umleiten */
+  wc.on('did-navigate', (_, url, code) => { if (code === 404 || code === 410) offerArchive(t, url, code); });
   wc.on('did-fail-load', (_, code, desc, url, isMain) => {
     if (!isMain || code === -3) return;
     t.failedUrl = url;
+    if (code === -105 || code === -102 || code === -109 || code === -118) offerArchive(t, url, code);
     wc.loadURL(ERROR_URL + '#' + encodeURIComponent(JSON.stringify({ code, desc, url })));
   });
   wc.on('render-process-gone', (_, d) => ui('crash', { id: t.id, reason: d.reason }));
@@ -653,6 +664,7 @@ function keyName(i) {
     if (k === 'l') return 'focus-omnibox';
     if (k === 'k' && i.shift) return 'piano';
     if (k === 'x' && i.shift) return 'destroy';
+    if (k === 'o' && i.shift) return 'capsule';
     if (k === 'k') return 'palette';
     if (k === 'tab') return i.shift ? 'prev-tab' : 'next-tab';
     if (k === 'r' && i.shift) return 'calc';
@@ -722,6 +734,7 @@ function ipc() {
   const tab = id => tabs.get(Number(id));
   const wcOf = id => { const t = tab(id); return t && t.view ? t.view.webContents : null; };
 
+  h('tools', (op, arg) => { const t = tabs.get(op === 'cap-save' && arg ? Number(arg) : activeId);   /* die Oberfläche weiß den aktiven Tab schon vor showView */ return tools.api(String(op || ''), arg, { wc: t && t.view && !t.view.webContents.isDestroyed() ? t.view.webContents : null, incognito: !!(t && t.incognito) }); });
   h('tab:create', opts => { const id = nextId++; tabs.set(id, { id, view: null, incognito: !!(opts && opts.incognito) }); return id; });
   h('tab:close', id => closeTab(Number(id)));
   h('tab:navigate', (id, url) => {
@@ -982,6 +995,7 @@ app.whenReady().then(() => {
   friends.init({ userData: app.getPath('userData'), emit: d => ui('friends', { d }), notify: d => ui('friend-note', { d }), room: () => together.room(), active: () => tabs.get(activeId) });
   together.init({ emit: d => ui('together', { d }), account: () => account.state(), active: () => tabs.get(activeId), go: url => ui('together-go', { url }), onGame: (f, g) => { if (g.race) race.onGame(f, g.race); else if (g.kino) ui('kino', { f, g: g.kino }); } });
   graffiti.init({ ui, account, active: () => tabs.get(activeId) });
+  tools.init(app.getPath('userData'));
   neon.init({ tabs: () => [...tabs.values()].filter(t => t.view && !t.view.webContents.isDestroyed()).map(t => t.view.webContents) });
   race.init({ ui, game: g => together.game(g), me: () => together.me(), inRoom: () => together.live() });
   goals.init(app.getPath('userData'), url => net.fetch(process.env.DW_PROXY_BASE ? process.env.DW_PROXY_BASE + '/' + url.replace(/^https:\/\//, '') : url, { signal: AbortSignal.timeout(10000) }), celebrateGoal);
