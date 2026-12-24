@@ -120,7 +120,11 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FEHLER ') + m); if (!c) fails
   ok(rlog.some(l => /json\/url\/id0/.test(l) && /UA=DulidanWeb/.test(l)), 'Abruf an Radio-Browser gemeldet, mit App-Kennung');
   /* Alle Sender eines Landes: Nordkorea beim Hineinzoomen, auch ohne Ortsangabe */
   await js("__map.jumpTo({ center: [127.2, 40.2], zoom: 5 }); 1"); await wait(2000);
-  ok(/KP/.test(await ds('radioland') || '') && await ds('stations') === '7', 'Nordkorea geladen, alle 3 Sender (2 ohne Ort um die Landesmitte): ' + await ds('stations'));
+  ok(/KP/.test(await ds('radioland') || '') && await ds('stations') === '7', 'Nordkorea geladen, alle 3 Sender: ' + await ds('stations'));
+  ok(await ds('rbmap') === '5' && JSON.parse(await ds('rbbundle')).KP === 2, 'Sender ohne Ort nicht als Punkte (kein Meer), sondern als Bündel: ' + await ds('rbmap') + ' ' + await ds('rbbundle'));
+  await clickAt(127.2, 40.2); await wait(800);
+  ok(/Voice of Korea/.test(await js("document.getElementById('rbList').textContent")) && /2 Treffer/.test(await js("document.querySelector('.lab-card[data-k=radio]').textContent")), 'Bündel antippen listet die Sender ohne Ort');
+  await shot('l6a-radio-bundle.png');
   /* Suche „Pjöngjang“ findet den Sender aus Pjöngjang */
   await js("const i = document.getElementById('rbSearch'); i.value = 'Pjöngjang'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); 1"); await wait(1500);
   ok(/Pyongyang FM/.test(await js("document.getElementById('rbList').textContent")), 'Suche „Pjöngjang“ findet Pyongyang FM');

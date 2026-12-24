@@ -1,6 +1,7 @@
 /* Dulidan Maps · sound.js – Weltradio (Radio-Browser, frei) und Klang-Weltkarte (alles live per Web Audio)
    Radio: zuerst 500 beliebte Sender weltweit, beim Hineinzoomen ALLE Sender der Länder im Bild (bis 1500 je Land, auch
-   Nordkorea & Co.), dazu Suche nach Sender, Stadt oder Land. Sender ohne Ortsangabe stehen im Kreis um die Landesmitte.
+   Nordkorea & Co.), dazu Suche nach Sender, Stadt oder Land. Sender ohne Ortsangabe kommen nicht als Punkt auf die Karte (sonst stünden sie im Meer),
+   sondern als ein Bündel je Land in der Landesmitte mit der Anzahl; Klick darauf listet sie.
    http-Sender spielt die App über /api/radio (Main holt den Ton, nur für Sender aus Radio-Browser); wo es das nicht gibt
    (Handy), bleiben nur https-Sender.
    Klangkarte: was unter der Kartenmitte liegt (Wasser, Stadt, Wald, Eis, Wüste) wird zu einer Geräuschkulisse gemischt.
@@ -16,25 +17,31 @@ function radioMod(ctx) {
   let st = [], byId = new Map(), audio = null, now = null, mk = null, vol = 0.8, relay = false, found = null, busy = '';
   const loaded = new Set(), loading = new Set();
   const fc = f => ({ type: 'FeatureCollection', features: f });
-  /* Sender ohne Ort: Kreise um die Landesmitte (Sonnenblumen-Muster), damit jeder anklickbar bleibt */
-  const spot = (iso, k) => { const c = COUNTRIES.find(x => x.iso === iso); if (!c) return null; const r = 0.35 * Math.sqrt(k + 1), a = k * 2.39996; return [c.lng + r * Math.cos(a) / Math.cos(c.lat * Math.PI / 180), c.lat + r * Math.sin(a)]; };
+  const center = iso => COUNTRIES.find(x => x.iso === iso);
   function add(list, iso) {
-    let k = 0, n = 0;
+    let n = 0;
     for (const s of Array.isArray(list) ? list : []) {
       const url = s.url_resolved || s.url || '';
       if (!s.stationuuid || byId.has(s.stationuuid) || !/^https?:\/\//i.test(url)) continue;
       if (!/^https:/i.test(url) && !relay) continue;
-      let lng = +s.geo_long, lat = +s.geo_lat;
-      if (!isFinite(lng) || !isFinite(lat) || (!lng && !lat)) { const p = spot(String(s.countrycode || iso || '').toUpperCase(), k++); if (!p) continue; [lng, lat] = p; }
-      const o = { id: s.stationuuid, name: String(s.name || '').trim().slice(0, 60) || 'Sender', url, http: !/^https:/i.test(url), land: s.country || '', iso: String(s.countrycode || '').toUpperCase(), tags: String(s.tags || '').split(',').slice(0, 3).join(' · '), lng, lat };
+      let lng = +s.geo_long, lat = +s.geo_lat, nogeo = false;
+      const cc = String(s.countrycode || iso || '').toUpperCase();
+      if (!isFinite(lng) || !isFinite(lat) || (!lng && !lat)) { const c = center(cc); if (!c) continue; lng = c.lng; lat = c.lat; nogeo = true; }
+      const o = { nogeo, id: s.stationuuid, name: String(s.name || '').trim().slice(0, 60) || 'Sender', url, http: !/^https:/i.test(url), land: s.country || '', iso: cc, tags: String(s.tags || '').split(',').slice(0, 3).join(' · '), lng, lat };
       byId.set(o.id, o); st.push(o); n++;
     }
     return n;
   }
   function paint() {
-    map.getSource('rb')?.setData(fc(st.map((s, i) => ({ type: 'Feature', properties: { i, n: s.name, h: s.http ? 1 : 0 }, geometry: { type: 'Point', coordinates: [s.lng, s.lat] } }))));
-    map.getContainer().dataset.stations = st.length;
+    map.getSource('rb')?.setData(fc(st.map((s, i) => s.nogeo ? null : { type: 'Feature', properties: { i, n: s.name, h: s.http ? 1 : 0 }, geometry: { type: 'Point', coordinates: [s.lng, s.lat] } }).filter(Boolean)));
+    /* Bündel: Sender ohne Ort je Land */
+    const by = {};
+    for (const s of st) if (s.nogeo) by[s.iso] = (by[s.iso] || 0) + 1;
+    map.getSource('rb-land')?.setData(fc(Object.entries(by).map(([iso, n]) => { const c = center(iso); return { type: 'Feature', properties: { iso, n, t: n + ' ohne Ort' }, geometry: { type: 'Point', coordinates: [c.lng, c.lat] } }; })));
+    const el = map.getContainer();
+    el.dataset.stations = st.length; el.dataset.rbmap = st.filter(s => !s.nogeo).length; el.dataset.rbbundle = JSON.stringify(by);
   }
+  function onBundle(e) { const f = e.features && e.features[0]; if (!f) return; found = st.filter(s => s.nogeo && s.iso === f.properties.iso).slice(0, 120); ctx.refresh(); }
   /* alle Sender eines Landes (beliebteste zuerst) */
   async function country(iso) {
     if (loaded.has(iso) || loading.has(iso)) return 0;
@@ -64,7 +71,7 @@ function radioMod(ctx) {
       const [a, b, c] = await Promise.all([{ name: term }, { state: term }, { tag: term }].map(x => proxy(RB + '/json/stations/search?' + new URLSearchParams({ ...base, ...x })).catch(() => [])));
       add([...a, ...b, ...c]); paint();
       const ids = new Set([...a, ...b, ...c].map(s => s.stationuuid));
-      found = st.filter(s => ids.has(s.id)).slice(0, 40);
+      found = st.filter(s => ids.has(s.id)).slice(0, 80);
     } finally { busy = ''; ctx.refresh(); }
   }
   async function play(s) {
@@ -97,16 +104,21 @@ function radioMod(ctx) {
       add(await proxy(RB + '/json/stations/search?' + q));
       if (!st.length) throw new Error('keine Sender gefunden');
       if (!map.getSource('rb')) map.addSource('rb', { type: 'geojson', data: fc([]) });
+      if (!map.getSource('rb-land')) map.addSource('rb-land', { type: 'geojson', data: fc([]) });
       paint();
       const before = map.getLayer('place-small') ? 'place-small' : undefined;
+      map.addLayer({ id: 'rb-land', type: 'circle', source: 'rb-land', paint: { 'circle-radius': ['interpolate', ['linear'], ['get', 'n'], 1, 9, 300, 18, 3000, 26], 'circle-color': 'rgba(122,243,255,.16)', 'circle-stroke-color': '#7af3ff', 'circle-stroke-width': 1.5 } }, before);
+      map.addLayer({ id: 'rb-land-n', type: 'symbol', source: 'rb-land', layout: { 'text-field': ['to-string', ['get', 'n']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-allow-overlap': true }, paint: { 'text-color': '#dffbff', 'text-halo-color': '#07060b', 'text-halo-width': 1.2 } });
       map.addLayer({ id: 'rb-glow', type: 'circle', source: 'rb', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 5, 8, 14], 'circle-color': '#7af3ff', 'circle-blur': 1, 'circle-opacity': 0.35 } }, before);
       map.addLayer({ id: 'rb', type: 'circle', source: 'rb', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 2.2, 8, 5], 'circle-color': '#dffbff', 'circle-stroke-color': ['case', ['==', ['get', 'h'], 1], '#ffc27a', '#7af3ff'], 'circle-stroke-width': 1 } }, before);
       map.on('click', 'rb', onPick); map.on('mouseenter', 'rb', cursor); map.on('mouseleave', 'rb', uncursor); map.on('moveend', moved);
+      map.on('click', 'rb-land', onBundle); map.on('mouseenter', 'rb-land', cursor); map.on('mouseleave', 'rb-land', uncursor);
       inView();
     },
     stop() {
       map.off('click', 'rb', onPick); map.off('mouseenter', 'rb', cursor); map.off('mouseleave', 'rb', uncursor); map.off('moveend', moved);
-      for (const id of ['rb', 'rb-glow']) if (map.getLayer(id)) map.removeLayer(id);
+      map.off('click', 'rb-land', onBundle); map.off('mouseenter', 'rb-land', cursor); map.off('mouseleave', 'rb-land', uncursor);
+      for (const id of ['rb-land-n', 'rb-land', 'rb', 'rb-glow']) if (map.getLayer(id)) map.removeLayer(id);
       audio && audio.pause(); audio = null; now = null; mk && mk.remove(); mk = null;
       st = []; byId = new Map(); loaded.clear(); found = null;
     },
@@ -125,7 +137,7 @@ function radioMod(ctx) {
         inp,
         found ? h('p', { class: 'lab-p' }, found.length ? found.length + ' Treffer' : 'Nichts gefunden', h('button', { class: 'btn sm ghost', onclick: () => { found = null; ctx.refresh(); } }, '×')) : null,
         h('ul', { class: 'lab-list', id: 'rbList' }, ...show.map(s => h('li', { onclick: () => { map.flyTo({ center: [s.lng, s.lat], zoom: Math.max(map.getZoom(), 5), duration: ctx.reduced ? 0 : 1600, essential: true }); play(s); } }, h('b', {}, s.name), h('span', { class: 'mono' }, [s.land, s.http ? 'über App' : ''].filter(Boolean).join(' · '))))),
-        h('p', { class: 'lab-note' }, `${st.length} Sender${busy ? ' · lade ' + busy + ' …' : ''} · reinzoomen lädt alle Sender der Länder im Bild · orange Rand = läuft über die App · Esc pausiert`));
+        h('p', { class: 'lab-note' }, `${st.length} Sender${busy ? ' · lade ' + busy + ' …' : ''} · reinzoomen lädt alle Sender der Länder im Bild · Kreis mit Zahl = Sender ohne Ort (antippen) · orange Rand = läuft über die App · Esc pausiert`));
     }
   };
 }
