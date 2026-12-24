@@ -18,7 +18,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   fs.mkdirSync(OUT, { recursive: true });
   const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
-    geolocation: { latitude: 51.4325, longitude: 6.7652, accuracy: 18 }, permissions: ['geolocation'] });
+    geolocation: { latitude: 51.4325, longitude: 6.7652, accuracy: 80 }, permissions: ['geolocation'] });
   const p = await ctx.newPage();
   const errs = [], missing = [];
   p.on('pageerror', e => errs.push(e.message));
@@ -36,7 +36,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       if (!trusted) return route.fulfill({ status: 403, body: '' });
       const f = u.searchParams.get('f');
       if (f === '__installed') return route.fulfill({ contentType: 'application/json', body: '[]' });
-      const r = await fetch('http://127.0.0.1:8797/' + f);
+      const r = await fetch('http://127.0.0.1:8797/' + f).catch(() => ({ ok: false, arrayBuffer: async () => new ArrayBuffer(0) }));   // ohne Modell-Server: Online-Ausweich
       return route.fulfill({ status: r.ok ? 200 : 502, contentType: 'application/octet-stream', body: Buffer.from(await r.arrayBuffer()) });
     }
     const rel = u.pathname.slice(1);
@@ -60,6 +60,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await p.screenshot({ path: path.join(OUT, 'a1-maps.png') });
   await p.tap('#locate'); await wait(2500);
   R.gps = await p.evaluate(() => document.getElementById('toast').textContent);
+  R.meGps = await p.evaluate(() => __map.getContainer().dataset.me);
+  /* Verfeinern: genauerer Fix kommt nach → Punkt wandert mit, Genauigkeit sinkt */
+  await ctx.setGeolocation({ latitude: 51.4330, longitude: 6.7660, accuracy: 6 }); await wait(2500);
+  R.meFine = await p.evaluate(() => __map.getContainer().dataset.me);
   await p.tap('#traffic'); await wait(4500);
   R.traffic = await p.evaluate(() => {
     const a = document.getElementById('lg').getBoundingClientRect(), c = document.querySelector('.ctl').getBoundingClientRect();

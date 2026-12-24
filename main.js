@@ -1008,6 +1008,14 @@ app.on('web-contents-created', (_, wc) => {
   wc.on('will-attach-webview', e => e.preventDefault());
 });
 
+/* Standort am PC: Chromium fragt sonst Googles Ortungsdienst (bräuchte einen Schlüssel) und scheitert.
+   So nimmt es den Windows-Standortdienst (WLAN-Ortung, oft auf wenige Meter genau). */
+if (process.platform === 'win32') app.commandLine.appendSwitch('enable-features', 'WinrtGeolocationImplementation');
+/* Standort nur für die eigene Maps-Seite, nie für fremde Webseiten (Herkunft von Chromium, nicht von der Seite) */
+const geoOk = u => /^dulidan:\/\/app\/shared\/maps\//.test(String(u || ''));
+const permReq = (wc, perm, cb, d) => cb(PERMS.includes(perm) || (perm === 'geolocation' && geoOk((d && d.requestingUrl) || (wc && wc.getURL()))));
+const permCheck = (wc, perm, origin, d) => perm !== 'geolocation' || geoOk((d && d.requestingUrl) || (wc && wc.getURL()));
+
 app.whenReady().then(() => {
   serveApp(session.defaultSession);
   lyrics.initSync(app.getPath('userData'));
@@ -1038,7 +1046,8 @@ app.whenReady().then(() => {
     try { if (electron.Notification && electron.Notification.isSupported()) new electron.Notification({ title: '👁 Geändert: ' + (w.title || 'Seite'), body: (w.text || '').slice(0, 140) }).show(); } catch {}
     ui('watch-changed', { title: w.title, n: watcher.count() });
   });
-  session.defaultSession.setPermissionRequestHandler((_, perm, cb) => cb(PERMS.includes(perm)));
+  session.defaultSession.setPermissionRequestHandler(permReq);
+  session.defaultSession.setPermissionCheckHandler(permCheck);
   adblock.init(webSes, {
     blocked: wcId => {
       for (const t of tabs.values()) if (t.view && t.view.webContents.id === wcId) { t.blocked = (t.blocked || 0) + 1; ui('blocked', { id: t.id, n: t.blocked }); }
@@ -1064,7 +1073,8 @@ function prepareWebSession(ses) {
     for (const k of Object.keys(h)) if (/^sec-ch-ua/i.test(k)) delete h[k];
     cb({ requestHeaders: h });
   });
-  ses.setPermissionRequestHandler((_, perm, cb) => cb(PERMS.includes(perm)));
+  ses.setPermissionRequestHandler(permReq);
+  ses.setPermissionCheckHandler(permCheck);
   wireDownloads(ses);
 }
 

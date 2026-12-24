@@ -37,35 +37,71 @@ window.__map = map;   // für Tests
 let me = null, meMarker = null;
 const mk = cls => { const e = h('div', { class: 'mk ' + cls }, h('i'), h('i'), h('b')); return e; };
 
+/* Standort, vom genauesten zum ungenauesten:
+   1. echter Standort (Handy: GPS; PC: Windows-Standortdienst über WLAN), verfeinert sich laufend
+   2. von Hand gesetzt („Hier bin ich“, gemerkt in dw_maps_home)
+   3. über die Internetadresse – oft 10–50 km daneben, darum nur als Notlösung und so beschriftet */
 async function locateIP() {
   try {
     const g = await proxy('https://get.geojs.io/v1/ip/geo.json');
-    if (g && g.latitude) return { lng: +g.longitude, lat: +g.latitude, label: g.city ? 'Mein Standort (ungefähr, ' + g.city + ')' : 'Mein Standort (ungefähr)' };
+    if (g && g.latitude) return { lng: +g.longitude, lat: +g.latitude, acc: 25000, ip: true, label: 'Ungefähr über Internet' + (g.city ? ' (' + g.city + ')' : '') + ' · genauer: Rechtsklick „Hier bin ich“' };
   } catch {}
   return null;
 }
-/* Echter Standort (GPS am Handy), nur auf Wunsch; ohne Erlaubnis oder ohne GPS bleibt der ungefähre über IP */
+const homeSaved = () => { try { const h = JSON.parse(localStorage.getItem('dw_maps_home')); return h && isFinite(h.lng) ? { lng: h.lng, lat: h.lat, acc: 30, label: 'Mein Standort (von dir gesetzt)' } : null; } catch { return null; } };
+const gpsP = c => ({ lng: c.longitude, lat: c.latitude, acc: c.accuracy, gps: true, label: 'Mein Standort (±' + Math.round(c.accuracy) + ' m)' });
+/* Erster Treffer schnell (darf etwas älter sein), danach verfeinert watchPosition bis ±25 m oder 25 s */
+let watchId = null;
 function locateGPS(timeout = 7000) {
   return new Promise(res => {
     if (!navigator.geolocation) return res(null);
-    navigator.geolocation.getCurrentPosition(p => res({ lng: p.coords.longitude, lat: p.coords.latitude, label: 'Mein Standort (±' + Math.round(p.coords.accuracy) + ' m)' }),
-      () => res(null), { enableHighAccuracy: true, timeout, maximumAge: 60000 });
+    let done = false;
+    const fin = v => { if (!done) { done = true; res(v); } };
+    setTimeout(() => fin(null), timeout + 500);
+    navigator.geolocation.getCurrentPosition(p => { localStorage.setItem('dw_maps_gps', '1'); fin(gpsP(p.coords)); refine(); }, () => fin(null), { enableHighAccuracy: true, timeout, maximumAge: 30000 });
   });
 }
-async function gpsAllowed() { try { return (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted'; } catch { return false; } }
+function refine() {
+  if (watchId != null || !navigator.geolocation) return;
+  const t0 = Date.now();
+  watchId = navigator.geolocation.watchPosition(p => {
+    const n = gpsP(p.coords);
+    if (!me || !me.gps || n.acc <= me.acc || Date.now() - (me.t || 0) > 10000) { n.t = Date.now(); setMe(n); }
+    if (n.acc <= 25 || Date.now() - t0 > 25000) stopRefine();
+  }, e => { if (e.code === 1) stopRefine(); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });   // kurze Aussetzer (kein Fix) nicht abbrechen
+  setTimeout(stopRefine, 26000);
+}
+function stopRefine() { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
+async function gpsAllowed() {
+  try { if ((await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') return true; } catch {}
+  return localStorage.getItem('dw_maps_gps') === '1';   // Android-WebView meldet „prompt“, obwohl schon erlaubt
+}
+/* Genauigkeits-Kreis als Fläche in Metern (bleibt beim Zoomen richtig groß) */
+function accCircle(p) {
+  const r = Math.min(p.acc || 0, 60000), pts = [];
+  if (r > 0) for (let i = 0; i <= 64; i++) { const a = i / 64 * 2 * Math.PI; pts.push([p.lng + r / 111320 * Math.cos(a) / Math.cos(p.lat * Math.PI / 180), p.lat + r / 110540 * Math.sin(a)]); }
+  return { type: 'FeatureCollection', features: r > 0 ? [{ type: 'Feature', properties: { ip: p.ip ? 1 : 0 }, geometry: { type: 'Polygon', coordinates: [pts] } }] : [] };
+}
 function setMe(p) {
   me = p;
   if (!meMarker) meMarker = new maplibregl.Marker({ element: mk('me') }).setLngLat([p.lng, p.lat]).addTo(map);
   else meMarker.setLngLat([p.lng, p.lat]);
+  meMarker.getElement().classList.toggle('rough', !!p.ip);
+  map.getSource('me-acc')?.setData(accCircle(p));
+  map.getContainer().dataset.me = JSON.stringify({ lng: +p.lng.toFixed(5), lat: +p.lat.toFixed(5), acc: Math.round(p.acc || 0), src: p.gps ? 'gps' : p.ip ? 'ip' : 'hand' });
 }
 map.on('load', async () => {
   setupRouteLayers();
+  map.addSource('me-acc', { type: 'geojson', data: accCircle({ acc: 0 }) });
+  map.addLayer({ id: 'me-acc', type: 'fill', source: 'me-acc', paint: { 'fill-color': ['case', ['==', ['get', 'ip'], 1], '#ffc27a', '#3ddc97'], 'fill-opacity': 0.12 } });
+  map.addLayer({ id: 'me-acc-l', type: 'line', source: 'me-acc', paint: { 'line-color': ['case', ['==', ['get', 'ip'], 1], '#ffc27a', '#3ddc97'], 'line-width': 1.2, 'line-opacity': 0.6, 'line-dasharray': [2, 2] } });
   LAB.resume();
   const params = new URLSearchParams(location.search);
   const q = params.get('q');
   /* Schon erlaubt (Handy): gleich genau, sonst ungefähr über IP – ohne beim Start nach Erlaubnis zu fragen */
-  const p = (await gpsAllowed() && await locateGPS(5000)) || await locateIP();
+  const p = (await gpsAllowed() && await locateGPS(5000)) || homeSaved() || await locateIP();
   if (p) setMe(p);
+  if (p && p.ip) setTimeout(() => toast('Standort nur ungefähr (über Internet) · Rechtsklick „Hier bin ich“ macht ihn genau'), 4600);
   if (params.get('layer') === 'verkehr') return openTraffic();
   if (params.get('layer') === 'news') return openNews();
   if (params.get('layer') === 'labor') LAB.open();
@@ -260,7 +296,7 @@ map.on('rotate', () => { $('#needle').style.transform = `rotate(${-map.getBearin
 $('#tilt').addEventListener('click', e => { const on = map.getPitch() < 20; map.easeTo({ pitch: on ? 58 : 0, duration: 900 }); e.currentTarget.classList.toggle('on', on); });
 map.on('pitchend', () => $('#tilt').classList.toggle('on', map.getPitch() >= 20));
 $('#locate').addEventListener('click', async () => {
-  const p = await locateGPS() || me || await locateIP();
+  const p = await locateGPS() || (me && !me.ip ? me : null) || homeSaved() || me || await locateIP();
   if (!p) return toast('Standort nicht verfügbar');
   setMe(p); map.flyTo({ center: [p.lng, p.lat], zoom: 14, pitch: 50, duration: reduced ? 0 : 2400 });
   toast(p.label || 'Mein Standort');
@@ -287,6 +323,11 @@ async function reverse(ll) {
 $('#ctx').addEventListener('click', async e => {
   const c = e.target.closest('button'); if (!c || !ctxAt) return;
   $('#ctx').hidden = true;
+  if (c.dataset.c === 'me') {
+    localStorage.setItem('dw_maps_home', JSON.stringify({ lng: ctxAt.lng, lat: ctxAt.lat }));
+    stopRefine(); setMe({ lng: ctxAt.lng, lat: ctxAt.lat, acc: 30, label: 'Mein Standort (von dir gesetzt)' });
+    return toast('Gemerkt: hier bist du · gilt, solange kein GPS da ist');
+  }
   const p = await reverse(ctxAt);
   if (c.dataset.c === 'here') showPlace(p, false);
   else if (c.dataset.c === 'to') openRoute(R.from, p);

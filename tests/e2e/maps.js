@@ -45,6 +45,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await js("document.getElementById('routeClose').click(); __map.fire('contextmenu', { lngLat: __map.getCenter(), point: { x: 600, y: 400 }, originalEvent: new MouseEvent('contextmenu') }); 1"); await wait(400);
   await js("document.querySelector('#ctx [data-c=here]').click(); 1"); await wait(1500);
   R.ctx = await js("document.getElementById('pName').textContent");
+  /* Standort: ohne GPS ungefähr (IP, orange, Kreis), „Hier bin ich“ macht ihn genau und bleibt gemerkt */
+  R.meStart = await js("__map.getContainer().dataset.me + ' rough=' + document.querySelector('.mk.me').classList.contains('rough') + ' kreis=' + __map.querySourceFeatures('me-acc').length");
+  await js("__map.fire('contextmenu', { lngLat: { lng: 6.7701, lat: 51.4301 }, point: { x: 600, y: 400 }, originalEvent: new MouseEvent('contextmenu') }); 1"); await wait(300);
+  await js("document.querySelector('#ctx [data-c=me]').click(); 1"); await wait(800);
+  R.meHand = await js("__map.getContainer().dataset.me + ' rough=' + document.querySelector('.mk.me').classList.contains('rough')");
+  await js("location.reload(); 1").catch(() => {}); await wait(9000);
+  R.meReload = await js("__map.getContainer().dataset.me");
+  await js("localStorage.removeItem('dw_maps_home'); 1");
   /* 3D-Gebäude in der Nähe sichtbar? */
   await js("__map.jumpTo({ center: [6.7623, 51.4344], zoom: 16, pitch: 60, bearing: -30 }); 1"); await wait(3500);
   R.buildings = await js("__map.queryRenderedFeatures({ layers: ['buildings'] }).length");
