@@ -66,3 +66,11 @@
 .tg-rx button{height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:22px;cursor:pointer;transition:transform .3s var(--spring),border-color .2s}
 .tg-rx button:hover{transform:translateY(-3px) scale(1.08);border-color:var(--pink)}
 @media (prefers-reduced-motion:reduce){.tg-orbit i,.tg-btn.on::before,.tg-btn.live .tg-live{animation:none}}
+
+/* Handy-Fernbedienung: Pille, solange ein Handy verbunden ist (remote.js) */
+.remote-pill{-webkit-app-region:no-drag;display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 11px 0 9px;margin-right:6px;border-radius:13px;border:1px solid rgba(122,243,255,.55);background:linear-gradient(90deg,rgba(122,243,255,.14),rgba(255,122,230,.14));color:#dffbff;font:600 10px/1 'JetBrains Mono',monospace;letter-spacing:.12em;cursor:pointer;box-shadow:0 0 14px rgba(122,243,255,.25);animation:rmGlow 2.4s ease-in-out infinite}
+.remote-pill[hidden]{display:none}
+.remote-pill i{width:8px;height:13px;border:1.5px solid #7af3ff;border-radius:2.5px;position:relative}
+.remote-pill i::after{content:'';position:absolute;left:50%;bottom:1px;width:2px;height:2px;margin-left:-1px;border-radius:50%;background:#7af3ff}
+@keyframes rmGlow{50%{box-shadow:0 0 22px rgba(255,122,230,.45);border-color:rgba(255,122,230,.7)}}
+html[data-anim=aus] .remote-pill{animation:none}

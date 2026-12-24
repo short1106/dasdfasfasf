@@ -361,5 +361,11 @@ function flush() { if (S && S.user && dirty) return syncNow(); }
 /* Für andere Teile (Freunde): angemeldete REST-Aufrufe und ein Haken vor dem Abmelden */
 const rest = (method, p, opts) => authed(method, p, opts);
 const onBeforeSignOut = f => { beforeOut = f; };
+/* Handy-Fernbedienung: eigener Schlüssel aus idKey (verlässt das Gerät nie, nur die eigenen Geräte können ihn bilden) */
+function remoteKey() {
+  const sec = S && S.user ? secret() : null;
+  if (!sec || !sec.keys) return '';
+  return crypto.createHmac('sha256', Buffer.from(sec.keys.idk, 'base64')).update('dulidan-remote:v1').digest('hex');
+}
 
-module.exports = { init, api, setLocal, syncNow, flush, rest, onBeforeSignOut, state: publicState, _crypto: { deriveKeys, recId, seal, open } };
+module.exports = { init, api, setLocal, syncNow, flush, rest, onBeforeSignOut, remoteKey, state: publicState, _crypto: { deriveKeys, recId, seal, open } };

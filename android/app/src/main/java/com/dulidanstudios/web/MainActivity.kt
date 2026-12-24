@@ -101,6 +101,7 @@ class MainActivity : Activity() {
     private var suggestSeq = 0
     private var timeLayer: WebView? = null
     private var tgLayer: WebView? = null
+    private var rmLayer: WebView? = null
     private var wrLayer: WebView? = null
     /* Was Freunde sehen dürfen (Raum, Seite) – vom Hauptthread gepflegt, vom Freunde-Thread gelesen */
     @Volatile private var actInfo = JSONObject()
@@ -689,6 +690,7 @@ class MainActivity : Activity() {
             "account" -> go(SearchProxy.ACCOUNT)
             "time" -> openTime()
             "together" -> openTogether()
+            "remote" -> openRemote()
             "friends" -> active?.let { navigate(it, SearchProxy.FRIENDS) } ?: newTab(SearchProxy.FRIENDS)
             "wrapped" -> openWrapped()
             "bookmark" -> if (t != null && !t.home && t.url.startsWith("http")) { Haptic.play("fire"); toast(if (store.toggleBookmark(t.url, t.title)) "★ Lesezeichen gesetzt" else "Lesezeichen entfernt") } else toast("Erst eine Seite öffnen")
@@ -908,6 +910,59 @@ class MainActivity : Activity() {
         return v
     }
 
+    /* ===================== Handy-Fernbedienung ===================== */
+    /* Eigene Ebene (shared/remote/) steuert Dulidan Web am PC. Brücke DwR nur dort. Der Schlüssel (rk) kommt aus dem Konto
+       und verlässt das Gerät nur als Grundlage für Kanalname und Verschlüsselung in der Ebene, nie zum Server. */
+    inner class RmBridge {
+        @JavascriptInterface fun me(): String = Account.me().put("device", (Build.MODEL ?: "Handy").take(30)).toString()
+        @JavascriptInterface fun config(): String = Account.serverConfig().toString()
+        @JavascriptInterface fun key(): String = Account.remoteKey()
+        @JavascriptInterface fun haptic() { ui.post { Haptic.play("tap") } }
+        @JavascriptInterface fun toast(msg: String) { ui.post { toast(msg.take(80)) } }
+        @JavascriptInterface fun close() { ui.post { closeRemote() } }
+        @JavascriptInterface fun openAccount() { ui.post { closeRemote(); active?.let { navigate(it, SearchProxy.ACCOUNT) } ?: newTab(SearchProxy.ACCOUNT) } }
+    }
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    private fun openRemote() {
+        hideKeyboard()
+        if (rmLayer != null) return
+        val v = WebView(this)
+        v.setBackgroundColor(Dw.BG)
+        v.settings.javaScriptEnabled = true
+        v.isVerticalScrollBarEnabled = false; v.overScrollMode = View.OVER_SCROLL_NEVER
+        v.addJavascriptInterface(RmBridge(), "DwR")       /* nur in dieser Ebene, nie in Tabs */
+        v.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, r: WebResourceRequest) = true
+            /* Nur eigene Dateien; der Realtime-WebSocket läuft daran vorbei direkt zum Konto-Server */
+            override fun shouldInterceptRequest(view: WebView, r: WebResourceRequest): WebResourceResponse? {
+                val u = r.url
+                val empty = WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                if (u.scheme != "https" || u.host != SearchProxy.HOST) return empty
+                val file = (u.path ?: "/").removePrefix("/")
+                if (file.contains("..") || !(file.startsWith("remote/") || file.startsWith("search/fonts/"))) return empty
+                val type = when (file.substringAfterLast('.')) { "html" -> "text/html"; "css" -> "text/css"; "js" -> "text/javascript"; "woff2" -> "font/woff2"; else -> "application/octet-stream" }
+                return try { WebResourceResponse(type, if (type.startsWith("text/")) "utf-8" else null, assets.open(file)) } catch (_: Exception) { empty }
+            }
+            override fun onRenderProcessGone(view: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean {
+                rmLayer = null; root.removeView(view); view.destroy(); return true
+            }
+        }
+        val d = resources.displayMetrics.density
+        v.loadUrl("https://${SearchProxy.HOST}/remote/index.html?top=${(insetTop / d).toInt()}&bot=${(insetBottom / d).toInt()}&anim=${Dw.anim}")
+        root.addView(v, root.indexOfChild(topFx), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        rmLayer = v
+        v.alpha = 0f; v.translationY = 60f
+        v.animate().alpha(1f).translationY(0f).setDuration(380).setInterpolator(Spring(7f, 9f)).start()
+        Haptic.play("fire")
+    }
+    private fun closeRemote() {
+        val v = rmLayer ?: return
+        rmLayer = null
+        v.evaluateJavascript("window.dwStop&&dwStop()", null)
+        hideKeyboard()
+        v.animate().alpha(0f).translationY(60f).setDuration(220).withEndAction { root.removeView(v); v.destroy() }.start()
+    }
+
     /* ===================== Freunde ===================== */
     /* Raum und (nur mit Einstellung „alles“, in Friends.kt geprüft) Seite des aktiven Tabs für den Online-Status */
     private fun noteAct() {
@@ -1046,6 +1101,7 @@ class MainActivity : Activity() {
             fullView != null -> (active?.web?.webChromeClient as? ChromeClient)?.onHideCustomView()
             timeLayer != null -> timeLayer?.evaluateJavascript("window.dwBack?dwBack():0", null)
             wrLayer != null -> wrLayer?.evaluateJavascript("window.dwBack?dwBack():0", null)
+            rmLayer != null -> rmLayer?.evaluateJavascript("window.dwBack?dwBack():0", null)
             tgLayer?.visibility == View.VISIBLE -> hideTogether()
             menu.open -> menu.hide()
             calc.open -> calc.hide()
@@ -1066,7 +1122,7 @@ class MainActivity : Activity() {
         /* Beim Zurückkommen (z. B. nach dem Erlauben) wieder nach Updates schauen; intern höchstens alle 3 h */
         if (::updater.isInitialized) ui.postDelayed({ updater.check() }, 2500)
     }
-    override fun onDestroy() { ui.removeCallbacks(tgPoll); tgLayer?.destroy(); wrLayer?.destroy(); timeLayer?.destroy(); for (t in tabs) t.web?.destroy(); home.destroy(); super.onDestroy() }
+    override fun onDestroy() { ui.removeCallbacks(tgPoll); tgLayer?.destroy(); rmLayer?.destroy(); wrLayer?.destroy(); timeLayer?.destroy(); for (t in tabs) t.web?.destroy(); home.destroy(); super.onDestroy() }
 
     private var geoPending: Pair<String, GeolocationPermissions.Callback>? = null
     override fun onRequestPermissionsResult(req: Int, perms: Array<out String>, res: IntArray) {

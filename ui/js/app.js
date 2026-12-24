@@ -32,6 +32,7 @@ import { initFun, showQR, hit as comboHit, loading as funLoading, toggleCrt } fr
 import { initPiano, togglePiano } from './piano.js';
 import { initInventory, onInv, invCommands } from './inventory.js';
 import { initTools, toolCommands, onArchaeo, archNav, archRefresh, capsuleSave } from './tools.js';
+import { initRemote, remoteCommands } from './remote.js';
 import { initPinball, startPinball } from './pinball.js';
 import { initFriends, friendsCommands, openFriends } from './friends.js';
 import { initWrapped, openWrapped } from './wrapped.js';
@@ -654,6 +655,7 @@ const COMMANDS = () => [
   { icon: 'globe', name: 'QR-Code fürs Handy', key: '', run: () => ACTIONS.qr() },
   ...invCommands(),
   ...toolCommands(),
+  ...remoteCommands(),
   { icon: 'bolt', name: 'Webseiten-Destruktor', key: 'Strg ⇧ X', run: () => ACTIONS.destroy() },
   { icon: 'orbit', name: 'Tab-Pinball', key: '', run: () => ACTIONS.pinball() },
   { icon: 'moon', name: 'Neon-Darkmode für alle Seiten ' + (settings.neon ? 'aus' : 'an'), key: '', run: () => { setSetting('neon', !settings.neon); toast(settings.neon ? 'Neon-Darkmode an: helle Seiten werden dunkel' : 'Neon-Darkmode aus'); } },
@@ -975,6 +977,7 @@ async function start() {
   initFun({ isHome: () => !active || active.home });
   initPiano();
   initInventory();
+  initRemote({ tabs: () => strip.ids().map(id => tabs.get(id)).filter(Boolean).map(t => Object.assign(t, { active: t === active })), active: () => active, activate: t => activate(t), closeTab: t => closeTab(t), newTab: () => newTab(), go: url => (active ? go(active, url) : newTab(url)), back: () => active && back(active), forward: () => active && forward(active), reload: () => active && reload(active), home: () => active && goHome(active), zoom: d => zoom(d), disco: () => startDisco(), overview: () => ov.toggle() });
   initTools({ activeId: () => active && active.id, open: url => newTab(url), navigate: url => active && go(active, url), onOverdrive: on => { document.documentElement.dataset.anim = on ? 'aus' : settings.anim; } });
   initPinball({ tabs: () => strip.ids().map(id => tabs.get(id)).filter(t => t && !t.home).map(t => ({ title: t.title || hostOf(t.url || ''), favicon: t.favicon })) });
   const neonCfg = () => api.neon({ on: !!settings.neon, off: settings.neonOff || [] }).catch(() => {});

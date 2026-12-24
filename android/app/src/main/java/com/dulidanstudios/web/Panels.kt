@@ -130,7 +130,7 @@ class MenuSheet(ctx: Context, private val store: Store, private val act: (String
             "▭" to "Desktop" to "desktop", "⌂" to "Start" to "home", "⚡" to "Boot" to "boot", "⨯" to "Tab zu" to "close",
             "◉" to "Maps" to "maps", "✈" to "Verkehr" to "traffic", "あ" to "Übersetzer" to "translate", "⧉" to "Link kopieren" to "copy",
             "★" to "Lesezeichen" to "bookmark", "⏪" to "Zeitreise" to "time", "⚇" to (if (Together.inRoom) "Zusammen · LIVE" else "Zusammen") to "together", "☁" to (if (Account.signedIn()) "Konto · " + Account.initial() else "Konto") to "account",
-            "✺" to (if (Friends.requests > 0) "Freunde · ${Friends.requests} neu" else if (Friends.online > 0) "Freunde · ${Friends.online} on" else "Freunde") to "friends", "✦" to "Wrapped" to "wrapped")
+            "✺" to (if (Friends.requests > 0) "Freunde · ${Friends.requests} neu" else if (Friends.online > 0) "Freunde · ${Friends.online} on" else "Freunde") to "friends", "✦" to "Wrapped" to "wrapped", "⌁" to "Fernbedienung" to "remote")
         var row: LinearLayout? = null
         acts.forEachIndexed { i, (pair, key) ->
             if (i % 4 == 0) { row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }; sheet.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10).toInt() }) }

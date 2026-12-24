@@ -381,6 +381,13 @@ object Account {
         val u = user()
         return JSONObject().put("signedIn", u != null).put("key", deviceId).put("name", u?.optString("name") ?: "").put("role", u?.optString("role") ?: "")
     }
+    /* Handy-Fernbedienung: HMAC(idKey, "dulidan-remote:v1") – gleiche Ableitung wie main/account.js remoteKey(). Nur angemeldet. */
+    fun remoteKey(): String {
+        if (user() == null) return ""
+        val k = secret()?.keys ?: return ""
+        val mac = Mac.getInstance("HmacSHA256"); mac.init(SecretKeySpec(k.idk, "HmacSHA256"))
+        return AccountCrypto.hex(mac.doFinal("dulidan-remote:v1".toByteArray(Charsets.UTF_8)))
+    }
     fun serverConfig(): JSONObject = config()?.let { (u, k) -> JSONObject().put("url", u).put("key", k) } ?: JSONObject()
     fun signedIn() = ::ctx.isInitialized && user() != null
     /* Für Freunde (Friends.kt): angemeldeter REST-Aufruf, blockierend (nur aus Hintergrund-Threads). Antwort als Text. */

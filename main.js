@@ -18,6 +18,7 @@ const watcher = require('./main/watcher.js');
 const account = require('./main/account.js');
 const timetravel = require('./main/timetravel.js');
 const together = require('./main/together.js');
+const remote = require('./main/remote.js');
 const friends = require('./main/friends.js');
 const pet = require('./main/pet.js');
 const race = require('./main/race.js');
@@ -839,6 +840,7 @@ function ipc() {
   h('account:state', () => account.state());
   h('account:sync', () => account.syncNow());
   h('together', (op, arg) => together.api(String(op), arg));
+  h('remote', (op, arg) => remote.api(String(op), arg));
   h('friends', (op, arg) => friends.api(String(op), arg));
   /* Wrapped: Zahlen, die nur der Main kennt (Zeitreise-Stände, Freunde) */
   h('pet', c => pet.config(c));
@@ -1027,6 +1029,7 @@ app.whenReady().then(() => {
     ui(type, type === 'open-tab' ? d : { d });
   } });
   friends.init({ userData: app.getPath('userData'), emit: d => ui('friends', { d }), notify: d => ui('friend-note', { d }), room: () => together.room(), active: () => tabs.get(activeId) });
+  remote.init({ account: () => account.state(), remoteKey: () => account.remoteKey(), ui, active: () => tabs.get(activeId), viewVisible: () => viewVisible });
   together.init({ emit: d => ui('together', { d }), account: () => account.state(), active: () => tabs.get(activeId), go: url => ui('together-go', { url }), onGame: (f, g) => { if (g.race) race.onGame(f, g.race); else if (g.kino) kino.onGame(f, g.kino); } });
   kino.init({ together: op => together.api(op), me: () => together.me(), game: g => together.game(g), active: () => tabs.get(activeId), ui });
   graffiti.init({ ui, account, active: () => tabs.get(activeId) });
@@ -1078,5 +1081,5 @@ function prepareWebSession(ses) {
   wireDownloads(ses);
 }
 
-app.on('before-quit', () => { together.quit(); friends.quit(); });
+app.on('before-quit', () => { together.quit(); friends.quit(); remote.quit(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
