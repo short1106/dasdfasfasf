@@ -66,6 +66,7 @@ function room() {
     h('div', { class: 'tg-list', id: 'tgList' }, ...st.members.map(member)),
     others.length ? null : h('p', { class: 'tg-txt dim' }, 'Noch allein. Schick den Code an Freunde: Sie öffnen Dulidan Web, „Zusammen surfen“ → Code eingeben.'),
     h('button', { class: 'btn ghost fx tg-big', id: 'tgRace', onclick: () => openPanel('race', null) }, '🏁 Wikipedia-Wettrennen starten'),
+    h('button', { class: 'btn ghost fx tg-big', id: 'tgKino', onclick: () => startKino() }, '🍿 Kino-Saal 3D (Video zusammen)'),
     h('div', { class: 'tg-sub mono' }, 'REAKTION'),
     h('div', { class: 'tg-rx' }, ...REACTS.map(e => h('button', { class: 'fx', onclick: ev => { api.together('react', e); burst(ev.currentTarget); } }, e))),
     st.tab && st.tab.priv ? h('p', { class: 'tg-txt dim' }, 'Dein aktiver Tab ist inkognito: Die anderen sehen nicht, wo du bist.') : null
@@ -133,6 +134,7 @@ export function initTogether(c) {
   if (b) b.addEventListener('click', () => openPanel('together', b));
   api.on(e => {
     if (e.type === 'together') set(e.d);
+    else if (e.type === 'kino-invite') onKinoInvite(e);
     else if (e.type === 'together-go') {
       const m = st.members.find(x => x.key === st.follow);
       ctx.go(e.url);
@@ -142,8 +144,17 @@ export function initTogether(c) {
   api.together('state').then(set).catch(() => {});
 }
 export const togetherState = () => st;
+/* Kino-Saal: Panel zu (sonst ist die Seite versteckt), dann setzt Main den Saal in den Tab */
+export async function startKino() {
+  if (panelOpen()) closePanel();
+  await new Promise(r => setTimeout(r, 350));
+  const r = await api.kino('start');
+  if (!r.ok) toast(r.error || 'Kino ging nicht');
+  else { bump('kino'); if (!r.video) toast('Auf dieser Seite läuft kein Video – öffne eins (z. B. YouTube)'); }
+}
+export function onKinoInvite(e) { toast(e.name + ' sitzt im Kino-Saal 3D – öffne dasselbe Video und dann Palette „Kino-Saal“'); }
 export function togetherCommands() {
-  const out = [{ icon: 'user', name: 'Zusammen surfen', key: '', run: () => openPanel('together', $('#btnTogether')) }];
+  const out = [{ icon: 'user', name: 'Zusammen surfen', key: '', run: () => openPanel('together', $('#btnTogether')) }, { icon: 'disco', name: 'Kino-Saal 3D (Video zusammen schauen)', key: '', run: startKino }];
   if (!inRoom()) out.push({ icon: 'plus', name: 'Zusammen surfen: Raum erstellen', key: '', run: async () => { await create(); openPanel('together', $('#btnTogether')); } });
   else {
     out.push({ icon: 'x', name: 'Zusammen surfen: Raum verlassen', key: '', run: leave });

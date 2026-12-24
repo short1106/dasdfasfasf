@@ -3,6 +3,8 @@
 const { _electron } = require('playwright');
 const path = require('path'), fs = require('fs');
 const APP = path.resolve(__dirname, '..', '..'), OUT = path.join(__dirname, '..', 'out', 'maplab');
+/* Test-Radio als mp3 */
+if (!fs.existsSync(path.join(__dirname, '..', 'out', 'radio.mp3'))) require('child_process').execSync('ffmpeg -loglevel error -y -f lavfi -i sine=f=523:duration=30 -c:a libmp3lame -b:a 64k ' + path.join(__dirname, '..', 'out', 'radio.mp3'));
 /* Test-Sender als HLS (ffmpeg), liefert search-server.js unter /tv/ */
 if (!fs.existsSync(path.join(__dirname, '..', 'out', 'tv-hls', 'index.m3u8'))) { fs.mkdirSync(path.join(__dirname, '..', 'out', 'tv-hls'), { recursive: true }); require('child_process').execSync('ffmpeg -loglevel error -y -f lavfi -i testsrc=size=640x360:rate=25 -f lavfi -i sine=f=440 -t 20 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -f hls -hls_time 2 -hls_list_size 0 -hls_playlist_type vod ' + path.join(__dirname, '..', 'out', 'tv-hls', 'index.m3u8')); }
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -109,13 +111,26 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FEHLER ') + m); if (!c) fails
 
   /* Radio */
   await on('radio'); await wait(1000);
-  ok(await ds('stations') === '3', 'Radio: 3 https-Sender (http-Sender aussortiert)');
+  ok(await ds('stations') === '4', 'Radio: 4 Sender (http läuft über die App): ' + await ds('stations'));
   await js("__map.jumpTo({ center: [6.76, 51.43], zoom: 6 }); 1"); await wait(1200);
   await clickAt(6.76, 51.43); await wait(1500);
   ok(await ds('radio') === 'Dulidan FM', 'Sender angetippt: ' + await ds('radio'));
   ok(await until("(document.querySelector('.rb-now span') || {}).textContent || ''").then(t => /spielt nicht|läuft|lädt/.test(t)), 'Abspielen versucht: ' + await js("(document.querySelector('.rb-now span') || {}).textContent"));
   const rlog = await (await fetch('http://127.0.0.1:8799/__log')).json();
   ok(rlog.some(l => /json\/url\/id0/.test(l) && /UA=DulidanWeb/.test(l)), 'Abruf an Radio-Browser gemeldet, mit App-Kennung');
+  /* Alle Sender eines Landes: Nordkorea beim Hineinzoomen, auch ohne Ortsangabe */
+  await js("__map.jumpTo({ center: [127.2, 40.2], zoom: 5 }); 1"); await wait(2000);
+  ok(/KP/.test(await ds('radioland') || '') && await ds('stations') === '7', 'Nordkorea geladen, alle 3 Sender (2 ohne Ort um die Landesmitte): ' + await ds('stations'));
+  /* Suche „Pjöngjang“ findet den Sender aus Pjöngjang */
+  await js("const i = document.getElementById('rbSearch'); i.value = 'Pjöngjang'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); 1"); await wait(1500);
+  ok(/Pyongyang FM/.test(await js("document.getElementById('rbList').textContent")), 'Suche „Pjöngjang“ findet Pyongyang FM');
+  await js("[...document.querySelectorAll('#rbList li')].find(l => /Pyongyang FM/.test(l.textContent)).click(); 1");
+  const kp = await until("((document.querySelector('.rb-now span') || {}).textContent || '').includes('läuft') ? 1 : 0", 10000);
+  ok(kp === 1, 'http-Sender aus Pjöngjang spielt über die App: ' + await js("(document.querySelector('.rb-now span') || {}).textContent"));
+  /* Durchreicher reicht nur Ton und nur Radio-Browser-Sender durch */
+  ok(await js("fetch('/api/radio?id=00000000-0000-4000-8000-000000000003').then(r => r.status)") === 502, 'Keine Webseiten durchreichen (nur Ton)');
+  ok(await js("fetch('/api/radio?id=http://example.com').then(r => r.status)") === 400, 'Keine freie Adresse als Ziel');
+  await shot('l6b-radio-kp.png');
   await off('radio');
 
   /* Welt-TV */

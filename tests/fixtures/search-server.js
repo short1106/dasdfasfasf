@@ -182,6 +182,17 @@ http.createServer((req, rsp) => {
     if (u.pathname === '/earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson') return J({ type: 'FeatureCollection', features: [[6.4, 142.4, 38.3, 30, 'nahe der Ostküste von Honshu, Japan'], [4.1, 13.2, 42.4, 10, 'Mittelitalien'], [2.9, -118.2, 34.1, 8, 'Los Angeles']].map(([mag, x, y, d, place], i) => ({ type: 'Feature', properties: { mag, place, time: Date.now() - i * 3600000, tsunami: i ? 0 : 1 }, geometry: { type: 'Point', coordinates: [x, y, d] } })) });
     if (u.pathname === '/services.swpc.noaa.gov/json/ovation_aurora_latest.json') { const c = []; for (let lon = 0; lon < 360; lon += 4) for (let lat = 58; lat <= 74; lat += 2) c.push([lon, lat, Math.round(40 * Math.exp(-((lat - 66) ** 2) / 12))]); c.push([10, -66, 12]); return J({ 'Forecast Time': '2026-12-24T12:00:00Z', coordinates: c }); }
     if (u.pathname === '/www.nhc.noaa.gov/CurrentStorms.json') return J({ activeStorms: [{ name: 'Dulida', classification: 'HU', intensity: '90', pressure: '962', latitudeNumeric: 24.5, longitudeNumeric: -70.2 }] });
+    /* Weltradio: Nordkorea-Sender (http, teils ohne Ort) für „alle Sender je Land“, Suche und den Ton-Durchreicher der App */
+    const KP = [['Pyongyang FM', 'http://127.0.0.1:8799/radio.mp3', 125.75, 39.03], ['Voice of Korea', 'http://127.0.0.1:8799/radio.mp3'], ['KCBS', 'http://127.0.0.1:8799/radio.html']]
+      .map(([name, url, lng, lat], i) => ({ stationuuid: '00000000-0000-4000-8000-00000000000' + (i + 1), name, url_resolved: url, country: 'North Korea', countrycode: 'KP', state: i ? '' : 'Pyongyang', tags: 'news', geo_long: lng == null ? null : lng, geo_lat: lat == null ? null : lat }));
+    if (u.pathname.startsWith('/de1.api.radio-browser.info/json/stations/bycountrycodeexact/')) return J(u.pathname.endsWith('/KP') ? KP : []);
+    if (u.pathname.startsWith('/de1.api.radio-browser.info/json/stations/byuuid/')) return J(KP.filter(s => u.pathname.endsWith(s.stationuuid)));
+    if (u.pathname === '/de1.api.radio-browser.info/json/stations/search' && (u.searchParams.get('name') || u.searchParams.get('state') || u.searchParams.get('tag'))) {
+      const t = (u.searchParams.get('name') || u.searchParams.get('state') || u.searchParams.get('tag')).toLowerCase();
+      return J(KP.filter(s => (u.searchParams.get('state') ? s.state : u.searchParams.get('name') ? s.name : s.tags).toLowerCase().includes(t)));
+    }
+    if (u.pathname === '/radio.mp3') { try { const b = require('fs').readFileSync(require('path').join(__dirname, '..', 'out', 'radio.mp3')); rsp.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': b.length }); return rsp.end(b); } catch { rsp.writeHead(404); return rsp.end(); } }
+    if (u.pathname === '/radio.html') return send('<h1>keine Musik</h1>');
     if (u.pathname === '/de1.api.radio-browser.info/json/stations/search') return J([['Dulidan FM', 6.76, 51.43, 'Germany'], ['Radio Paris', 2.35, 48.86, 'France'], ['Tokyo Beats', 139.7, 35.7, 'Japan'], ['Kein HTTPS', 10, 50, 'Germany', 'http://x/']].map(([name, lng, lat, country, url], i) => ({ stationuuid: 'id' + i, name, url_resolved: url || 'https://127.0.0.1:9/stream' + i, country, tags: 'pop,test', geo_long: lng, geo_lat: lat })));
     if (u.pathname.startsWith('/de1.api.radio-browser.info/json/url/')) return J({ ok: true });
     const box = (x, y, w, hh) => [[[x, y], [x + w, y], [x + w, y + hh], [x, y + hh], [x, y]]];

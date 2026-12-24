@@ -1,18 +1,76 @@
 /* Dulidan Maps · sound.js – Weltradio (Radio-Browser, frei) und Klang-Weltkarte (alles live per Web Audio)
-   Radio: 500 beliebte Sender mit Ort als Punkte, Tippen spielt (nur https-Streams, sonst blockt der Browser).
+   Radio: zuerst 500 beliebte Sender weltweit, beim Hineinzoomen ALLE Sender der Länder im Bild (bis 1500 je Land, auch
+   Nordkorea & Co.), dazu Suche nach Sender, Stadt oder Land. Sender ohne Ortsangabe stehen im Kreis um die Landesmitte.
+   http-Sender spielt die App über /api/radio (Main holt den Ton, nur für Sender aus Radio-Browser); wo es das nicht gibt
+   (Handy), bleiben nur https-Sender.
    Klangkarte: was unter der Kartenmitte liegt (Wasser, Stadt, Wald, Eis, Wüste) wird zu einer Geräuschkulisse gemischt.
    Aufbau: Radio · Klang-Engine · Umgebung messen · Module */
+import { COUNTRIES } from './news.js';
 
 const RB = 'https://de1.api.radio-browser.info';
+/* deutsche Städtenamen → so, wie Sender sie schreiben */
+const ALIAS = { 'pjöngjang': 'pyongyang', 'pjoengjang': 'pyongyang', 'moskau': 'moscow', 'peking': 'beijing', 'kairo': 'cairo', 'warschau': 'warsaw', 'prag': 'praha', 'rom': 'roma', 'mailand': 'milano', 'neapel': 'napoli', 'lissabon': 'lisboa', 'kopenhagen': 'københavn', 'athen': 'athens', 'teheran': 'tehran', 'neu-delhi': 'delhi', 'tokio': 'tokyo', 'seoul': 'seoul', 'havanna': 'havana', 'mexiko-stadt': 'mexico', 'kiew': 'kyiv', 'belgrad': 'beograd', 'bukarest': 'bucuresti', 'wien': 'wien', 'brüssel': 'bruxelles', 'genf': 'geneve' };
 
 function radioMod(ctx) {
   const { map, h, proxy, toast } = ctx;
-  let st = [], audio = null, now = null, mk = null, vol = 0.8;
+  let st = [], byId = new Map(), audio = null, now = null, mk = null, vol = 0.8, relay = false, found = null, busy = '';
+  const loaded = new Set(), loading = new Set();
   const fc = f => ({ type: 'FeatureCollection', features: f });
+  /* Sender ohne Ort: Kreise um die Landesmitte (Sonnenblumen-Muster), damit jeder anklickbar bleibt */
+  const spot = (iso, k) => { const c = COUNTRIES.find(x => x.iso === iso); if (!c) return null; const r = 0.35 * Math.sqrt(k + 1), a = k * 2.39996; return [c.lng + r * Math.cos(a) / Math.cos(c.lat * Math.PI / 180), c.lat + r * Math.sin(a)]; };
+  function add(list, iso) {
+    let k = 0, n = 0;
+    for (const s of Array.isArray(list) ? list : []) {
+      const url = s.url_resolved || s.url || '';
+      if (!s.stationuuid || byId.has(s.stationuuid) || !/^https?:\/\//i.test(url)) continue;
+      if (!/^https:/i.test(url) && !relay) continue;
+      let lng = +s.geo_long, lat = +s.geo_lat;
+      if (!isFinite(lng) || !isFinite(lat) || (!lng && !lat)) { const p = spot(String(s.countrycode || iso || '').toUpperCase(), k++); if (!p) continue; [lng, lat] = p; }
+      const o = { id: s.stationuuid, name: String(s.name || '').trim().slice(0, 60) || 'Sender', url, http: !/^https:/i.test(url), land: s.country || '', iso: String(s.countrycode || '').toUpperCase(), tags: String(s.tags || '').split(',').slice(0, 3).join(' · '), lng, lat };
+      byId.set(o.id, o); st.push(o); n++;
+    }
+    return n;
+  }
+  function paint() {
+    map.getSource('rb')?.setData(fc(st.map((s, i) => ({ type: 'Feature', properties: { i, n: s.name, h: s.http ? 1 : 0 }, geometry: { type: 'Point', coordinates: [s.lng, s.lat] } }))));
+    map.getContainer().dataset.stations = st.length;
+  }
+  /* alle Sender eines Landes (beliebteste zuerst) */
+  async function country(iso) {
+    if (loaded.has(iso) || loading.has(iso)) return 0;
+    loading.add(iso); busy = iso; ctx.refresh();
+    try {
+      const q = new URLSearchParams({ hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: '1500' });
+      const n = add(await proxy(RB + '/json/stations/bycountrycodeexact/' + iso + '?' + q), iso);
+      loaded.add(iso); paint();
+      map.getContainer().dataset.radioland = [...loaded].join(',');
+      return n;
+    } catch { return 0; } finally { loading.delete(iso); busy = ''; ctx.refresh(); }
+  }
+  /* Länder im Bild: ab Zoom 3,5 die drei, deren Mitte der Kartenmitte am nächsten liegt */
+  function inView() {
+    if (map.getZoom() < 3.5) return;
+    const b = map.getBounds(), c = map.getCenter();
+    COUNTRIES.filter(x => b.contains([x.lng, x.lat])).sort((a, z) => ((a.lng - c.lng) ** 2 + (a.lat - c.lat) ** 2) - ((z.lng - c.lng) ** 2 + (z.lat - c.lat) ** 2)).slice(0, 3).forEach(x => country(x.iso));
+  }
+  async function search(q) {
+    q = q.trim(); if (!q) { found = null; ctx.refresh(); return; }
+    const low = q.toLowerCase(), land = COUNTRIES.find(x => x.de.toLowerCase() === low || x.iso.toLowerCase() === low);
+    busy = q; ctx.refresh();
+    try {
+      if (land) { await country(land.iso); map.flyTo({ center: [land.lng, land.lat], zoom: 5, duration: ctx.reduced ? 0 : 2200, essential: true }); found = st.filter(s => s.iso === land.iso).slice(0, 40); return; }
+      const term = ALIAS[low] || q;
+      const base = { hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: '60' };
+      const [a, b, c] = await Promise.all([{ name: term }, { state: term }, { tag: term }].map(x => proxy(RB + '/json/stations/search?' + new URLSearchParams({ ...base, ...x })).catch(() => [])));
+      add([...a, ...b, ...c]); paint();
+      const ids = new Set([...a, ...b, ...c].map(s => s.stationuuid));
+      found = st.filter(s => ids.has(s.id)).slice(0, 40);
+    } finally { busy = ''; ctx.refresh(); }
+  }
   async function play(s) {
     if (!s) return;
     if (!audio) { audio = new Audio(); audio.preload = 'none'; }
-    audio.pause(); audio.src = s.url; audio.volume = vol;
+    audio.pause(); audio.src = s.http ? '/api/radio?id=' + encodeURIComponent(s.id) : s.url; audio.volume = vol;
     now = { ...s, state: 'lädt …' }; ctx.refresh();
     mk && mk.remove();
     mk = new maplibregl.Marker({ element: h('div', { class: 'radio-now' }, h('i'), h('i'), h('i')) }).setLngLat([s.lng, s.lat]).addTo(map);
@@ -27,32 +85,30 @@ function radioMod(ctx) {
     const c = map.getCenter();
     return st.map(s => ({ s, d: (s.lng - c.lng) ** 2 * Math.cos(c.lat * Math.PI / 180) ** 2 + (s.lat - c.lat) ** 2 })).sort((a, b) => a.d - b.d).slice(0, 6).map(x => x.s);
   };
-  function onPick(e) {
-    const f = e.features && e.features[0]; if (!f) return;
-    play(st[f.properties.i]);
-  }
+  function onPick(e) { const f = e.features && e.features[0]; if (f) play(st[f.properties.i]); }
   const cursor = () => { map.getCanvas().style.cursor = 'pointer'; }, uncursor = () => { map.getCanvas().style.cursor = ''; };
-  const moved = () => ctx.refresh();
+  const moved = () => { inView(); ctx.refresh(); };
   return {
     key: 'radio', name: 'Weltradio', ico: '◎', sub: 'RADIO-BROWSER',
     async start() {
-      const q = new URLSearchParams({ has_geo_info: 'true', is_https: 'true', hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: '500' });
-      const list = await proxy(RB + '/json/stations/search?' + q);
-      st = (Array.isArray(list) ? list : []).map(s => ({ id: s.stationuuid, name: String(s.name || '').trim().slice(0, 60), url: s.url_resolved || s.url, land: s.country || '', tags: String(s.tags || '').split(',').slice(0, 3).join(' · '), lng: +s.geo_long, lat: +s.geo_lat }))
-        .filter(s => s.name && /^https:\/\//i.test(s.url) && isFinite(s.lng) && isFinite(s.lat) && (s.lng || s.lat));
+      relay = await fetch('/api/radio?probe=1').then(r => r.ok && r.text()).then(t => t === 'ok').catch(() => false);
+      const q = new URLSearchParams({ has_geo_info: 'true', hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: '500' });
+      if (!relay) q.set('is_https', 'true');
+      add(await proxy(RB + '/json/stations/search?' + q));
       if (!st.length) throw new Error('keine Sender gefunden');
       if (!map.getSource('rb')) map.addSource('rb', { type: 'geojson', data: fc([]) });
-      map.getSource('rb').setData(fc(st.map((s, i) => ({ type: 'Feature', properties: { i, n: s.name }, geometry: { type: 'Point', coordinates: [s.lng, s.lat] } }))));
+      paint();
       const before = map.getLayer('place-small') ? 'place-small' : undefined;
       map.addLayer({ id: 'rb-glow', type: 'circle', source: 'rb', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 5, 8, 14], 'circle-color': '#7af3ff', 'circle-blur': 1, 'circle-opacity': 0.35 } }, before);
-      map.addLayer({ id: 'rb', type: 'circle', source: 'rb', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 2.2, 8, 5], 'circle-color': '#dffbff', 'circle-stroke-color': '#7af3ff', 'circle-stroke-width': 1 } }, before);
+      map.addLayer({ id: 'rb', type: 'circle', source: 'rb', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 2.2, 8, 5], 'circle-color': '#dffbff', 'circle-stroke-color': ['case', ['==', ['get', 'h'], 1], '#ffc27a', '#7af3ff'], 'circle-stroke-width': 1 } }, before);
       map.on('click', 'rb', onPick); map.on('mouseenter', 'rb', cursor); map.on('mouseleave', 'rb', uncursor); map.on('moveend', moved);
-      map.getContainer().dataset.stations = st.length;
+      inView();
     },
     stop() {
       map.off('click', 'rb', onPick); map.off('mouseenter', 'rb', cursor); map.off('mouseleave', 'rb', uncursor); map.off('moveend', moved);
       for (const id of ['rb', 'rb-glow']) if (map.getLayer(id)) map.removeLayer(id);
       audio && audio.pause(); audio = null; now = null; mk && mk.remove(); mk = null;
+      st = []; byId = new Map(); loaded.clear(); found = null;
     },
     esc() { if (audio && !audio.paused) { audio.pause(); now && (now.state = 'pausiert'); ctx.refresh(); return true; } return false; },
     card(h) {
@@ -61,10 +117,15 @@ function radioMod(ctx) {
         h('button', { class: 'btn ghost', onclick: () => { if (!audio) return; if (audio.paused) audio.play().then(() => { now.state = 'läuft'; ctx.refresh(); }).catch(() => {}); else { audio.pause(); now.state = 'pausiert'; ctx.refresh(); } } }, audio && !audio.paused ? 'Pause' : 'Weiter')) : null;
       const range = h('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(vol), class: 'lab-range', 'aria-label': 'Lautstärke' });
       range.addEventListener('input', () => { vol = +range.value; if (audio) audio.volume = vol; });
+      const inp = h('input', { class: 'lab-in', id: 'rbSearch', placeholder: 'Sender, Stadt oder Land (z. B. Pjöngjang) …', spellcheck: 'false' });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.stopPropagation(); search(inp.value); } });
+      const show = found || near();
       return h('div', {}, live,
         h('div', { class: 'lab-btns' }, h('button', { class: 'btn', onclick: () => { const s = st[Math.floor(Math.random() * st.length)]; map.flyTo({ center: [s.lng, s.lat], zoom: 6, duration: ctx.reduced ? 0 : 2600, essential: true }); play(s); } }, 'Zufallssender'), range),
-        h('ul', { class: 'lab-list' }, ...near().map(s => h('li', { onclick: () => play(s) }, h('b', {}, s.name), h('span', { class: 'mono' }, s.land)))),
-        h('p', { class: 'lab-note' }, `${st.length} Sender mit Ort · tippe auf einen Punkt · Esc pausiert`));
+        inp,
+        found ? h('p', { class: 'lab-p' }, found.length ? found.length + ' Treffer' : 'Nichts gefunden', h('button', { class: 'btn sm ghost', onclick: () => { found = null; ctx.refresh(); } }, '×')) : null,
+        h('ul', { class: 'lab-list', id: 'rbList' }, ...show.map(s => h('li', { onclick: () => { map.flyTo({ center: [s.lng, s.lat], zoom: Math.max(map.getZoom(), 5), duration: ctx.reduced ? 0 : 1600, essential: true }); play(s); } }, h('b', {}, s.name), h('span', { class: 'mono' }, [s.land, s.http ? 'über App' : ''].filter(Boolean).join(' · '))))),
+        h('p', { class: 'lab-note' }, `${st.length} Sender${busy ? ' · lade ' + busy + ' …' : ''} · reinzoomen lädt alle Sender der Länder im Bild · orange Rand = läuft über die App · Esc pausiert`));
     }
   };
 }

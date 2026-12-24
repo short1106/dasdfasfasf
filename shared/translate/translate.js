@@ -2,7 +2,7 @@
    Ablauf: tippen → (kurz warten) → Ausgabe zeigt erst den Eingabetext → Wort für Wort „transkribiert“ er sich
    in einer Welle zur Übersetzung (Zeichen-Scramble wie bei Orbit, Funken beim Landen).
    Aufbau: Zustand/Adresse · Sprachen-Leisten · Übersetzen · Morph-Animation · Knöpfe · Hintergrund */
-import { LANGS, langName, detect, translate } from './engine.js';
+import { LANGS, ALL, langName, langShort, detect, translate } from './engine.js';
 
 const $ = s => document.querySelector(s);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -18,7 +18,12 @@ document.title = src.value ? src.value.slice(0, 40) + ' · Dulidan Übersetzer' 
 /* ===== Sprachen-Leisten ===== */
 const LOCAL_LANGS = new Set(['de', 'en', 'es', 'fr']);
 function bar(el, side) {
-  const items = side === 'from' ? [['auto', 'Automatisch', 'AUTO'], ...LANGS] : LANGS;
+  const items = side === 'from' ? [['auto', 'Automatisch', 'AUTO'], ...LANGS] : [...LANGS];
+  /* gewählte Sprache außerhalb der Schnellknöpfe bekommt einen eigenen Knopf */
+  if (S[side] !== 'auto' && !LANGS.some(l => l[0] === S[side])) items.push([S[side], langName(S[side]), langShort(S[side])]);
+  const more = document.createElement('button');
+  more.className = 'more'; more.dataset.code = 'more'; more.title = 'Alle ' + ALL.length + ' Sprachen'; more.textContent = 'ALLE ' + ALL.length + ' ▾';
+  more.onclick = () => picker(side, more);
   el.replaceChildren(...items.map(([code, name, short]) => {
     const b = document.createElement('button');
     b.dataset.code = code; b.title = name;
@@ -27,7 +32,36 @@ function bar(el, side) {
     b.classList.toggle('on', S[side] === code);
     b.onclick = () => { if (S[side] === code) return; S[side] = code; store.set(side, code); render(); run(true); };
     return b;
-  }));
+  }), more);
+}
+/* Alle Sprachen: Liste mit Suche (Name oder Kürzel), Pfeile + Enter, Esc schließt */
+function picker(side, anchor) {
+  document.querySelector('.lang-pick')?.remove();
+  const box = document.createElement('div'); box.className = 'lang-pick'; box.dataset.side = side;
+  const inp = document.createElement('input'); inp.placeholder = 'Sprache suchen …'; inp.spellcheck = false;
+  const grid = document.createElement('div'); grid.className = 'lp-grid';
+  box.append(inp, grid);
+  const r = anchor.closest('.pane, .card, section, div').getBoundingClientRect();
+  box.style.left = Math.max(10, Math.min(innerWidth - 430, r.left)) + 'px'; box.style.top = (anchor.getBoundingClientRect().bottom + 8) + 'px';
+  document.body.append(box);
+  let sel = 0, list = [];
+  const pick = code => { box.remove(); if (S[side] !== code) { S[side] = code; store.set(side, code); render(); run(true); } };
+  const fill = () => {
+    const q = inp.value.trim().toLowerCase();
+    /* Treffer am Wortanfang zuerst („rus“ → Russisch vor Belarussisch), Kürzel zählt auch */
+    const rank = ([c, n]) => { const l = n.toLowerCase(); return c.toLowerCase() === q ? 0 : l.startsWith(q) ? 1 : l.split(/[\s(-]+/).some(w => w.startsWith(q)) ? 2 : l.includes(q) ? 3 : 9; };
+    list = q ? ALL.filter(x => rank(x) < 9).sort((a, b) => rank(a) - rank(b)) : ALL;
+    sel = Math.min(sel, Math.max(0, list.length - 1));
+    grid.replaceChildren(...list.map(([c, n], i) => { const b = document.createElement('button'); b.dataset.code = c; b.className = (S[side] === c ? 'on ' : '') + (i === sel ? 'sel' : ''); const k = document.createElement('b'); k.textContent = c.toUpperCase(); b.append(k, n); b.onclick = () => pick(c); return b; }));
+  };
+  inp.addEventListener('input', () => { sel = 0; fill(); });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, Math.min(list.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); fill(); grid.children[sel]?.scrollIntoView({ block: 'nearest' }); }
+    if (e.key === 'Enter' && list[sel]) pick(list[sel][0]);
+    if (e.key === 'Escape') box.remove();
+  });
+  setTimeout(() => addEventListener('pointerdown', function off(e) { if (!box.contains(e.target)) { box.remove(); removeEventListener('pointerdown', off); } }), 0);
+  fill(); inp.focus();
 }
 function render() { bar($('#fromLangs'), 'from'); bar($('#toLangs'), 'to'); }
 
@@ -46,6 +80,8 @@ async function run(force) {
   if (!text) { morphTo(out, [], []); out.replaceChildren(ph()); setStatus(''); return; }
   const seq = ++S.seq;
   /* Ausgabe zeigt zuerst den Text in der Eingabesprache */
+  /* Arabisch, Hebräisch & Co. laufen von rechts nach links */
+  out.dir = ['ar', 'fa', 'ur', 'he', 'yi', 'ps', 'sd', 'ug'].includes(S.to) ? 'rtl' : 'auto';
   showWords(out, words(text));
   busy(true);
   const pair = from + S.to;
@@ -93,12 +129,14 @@ async function refreshInstalled() {
 }
 
 /* ===== Morph: jedes Wort scrambelt in einer Welle von links nach rechts zum Ziel ===== */
-const GLYPHS = { latin: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#$%&*+<>/\\', ja: 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン' };
+const GLYPHS = { latin: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#$%&*+<>/\\', ja: 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン',
+  cyr: 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЭЮЯабвгдежзийклмнопрстуфхцчшщэюя', ar: 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي', ko: '가나다라마바사아자차카타파하거너더러머버서어저처', zh: '的一是不了人我在有他这中大来上国个到说们为子和你地出', el: 'ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρστυφχψω', he: 'אבגדהוזחטיכלמנסעפצקרשת', hi: 'अआइईउएओकखगघचछजझटठडढतथदधनपफबभमयरलवशसह', th: 'กขคงจฉชซญดตถทนบปผพฟมยรลวศสหอฮ' };
+const GLYPH_OF = { ja: 'ja', ru: 'cyr', uk: 'cyr', bg: 'cyr', sr: 'cyr', mk: 'cyr', be: 'cyr', kk: 'cyr', ky: 'cyr', mn: 'cyr', tg: 'cyr', tt: 'cyr', ar: 'ar', fa: 'ar', ur: 'ar', ps: 'ar', sd: 'ar', ug: 'ar', ko: 'ko', zh: 'zh', 'zh-TW': 'zh', el: 'el', he: 'he', yi: 'he', hi: 'hi', mr: 'hi', ne: 'hi', th: 'th' };
 let morphJob = 0;
 function morphTo(el, from, to, lang) {
   const job = ++morphJob;
   if (reduced || !to.length) { showWords(el, to); return Promise.resolve(); }
-  const n = Math.max(from.length, to.length), glyph = lang === 'ja' ? GLYPHS.ja : GLYPHS.latin;
+  const n = Math.max(from.length, to.length), glyph = GLYPHS[GLYPH_OF[lang]] || GLYPHS.latin;
   const spans = [];
   el.replaceChildren();
   for (let k = 0; k < n; k++) { const s = document.createElement('span'); s.className = 'w'; s.textContent = from[k] || ''; el.appendChild(s); spans.push(s); }

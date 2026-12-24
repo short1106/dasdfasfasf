@@ -25,7 +25,8 @@ const graffiti = require('./main/graffiti.js');
 const { pageMenu } = require('./main/contextmenu.js');
 const { exportDesign } = require('./main/designexport.js');
 const neon = require('./main/neondark.js');
-const tools = require('./main/tools.js');   /* Notfall-Kapsel, Seiten-Archäologe, Temp-Mail */
+const tools = require('./main/tools.js');
+const kino = require('./main/kino.js');     /* Kino-Saal 3D im Zusammen-Raum */   /* Notfall-Kapsel, Seiten-Archäologe, Temp-Mail */
 const DESTROY_AGENT = fs.readFileSync(path.join(__dirname, 'main', 'destroy-agent.js'), 'utf8');
 /* Destruktor in die sichtbare Seite setzen (isolierte Welt 1345); Spuren bleiben bis zum Neuladen */
 function destroyPage(wc) {
@@ -56,7 +57,7 @@ const MAP_CONFIG = process.env.DW_MAP_BASE
   : { tiles: 'https://tiles.openfreemap.org/planet', glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf' };
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'dulidan', privileges: { standard: true, secure: true, supportFetchAPI: true } }
+  { scheme: 'dulidan', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true }   /* stream: Audio/Video aus dulidan:// (Weltradio-Durchreicher) */ }
 ]);
 
 /* ===== Protokoll: liefert nur /ui, /assets und /shared aus, dazu den Such-Proxy ===== */
@@ -130,6 +131,29 @@ async function searchProxy(req, u) {
     return Response.json({ status: 599, body: '' });
   }
 }
+/* Weltradio: viele Sender (z. B. in Nordkorea, Afrika, Lateinamerika) senden nur über http, das blockt die sichere Seite.
+   Main reicht den Ton durch – aber nur für Sender, die Radio-Browser unter dieser ID führt (keine freie Weiterleitung). */
+const RB_HOST = 'https://de1.api.radio-browser.info';
+async function radioRelay(req, u) {
+  if (u.searchParams.has('probe')) return new Response('ok');
+  const id = String(u.searchParams.get('id') || '');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response('Bad request', { status: 400 });
+  const base = process.env.DW_PROXY_BASE ? process.env.DW_PROXY_BASE + '/de1.api.radio-browser.info' : RB_HOST;
+  try {
+    const ua = 'DulidanWeb/' + app.getVersion() + ' (+https://github.com/short1106/dasdfasfasf)';
+    const info = await (await proxySession().fetch(base + '/json/stations/byuuid/' + id, { headers: { 'user-agent': ua }, signal: AbortSignal.timeout(9000) })).json();
+    const url = info && info[0] && (info[0].url_resolved || info[0].url);
+    if (!url || !/^https?:\/\//i.test(url)) return new Response('Not found', { status: 404 });
+    const r = await proxySession().fetch(url, { headers: { 'user-agent': ua, 'icy-metadata': '0' }, signal: req.signal });
+    const type = r.headers.get('content-type') || 'audio/mpeg';
+    /* nur Ton – keine Webseiten oder sonstigen Inhalte durchreichen */
+    if (!r.ok || !/^(audio\/|application\/ogg|application\/octet-stream)/i.test(type)) return new Response('Kein Radio-Ton', { status: 502 });
+    return new Response(r.body, { headers: { 'content-type': type, 'cache-control': 'no-store' } });
+  } catch (e) {
+    if (process.env.DW_DEBUG) console.log('[radio]', id, e.message);
+    return new Response('Sender nicht erreichbar', { status: 502 });
+  }
+}
 /* Seiten-Archäologe: Main fragt das Archiv, die Oberfläche zeigt nur ein Angebot (Inkognito: gar nicht) */
 async function offerArchive(t, url, code) {
   if (t.incognito || !/^https?:/i.test(url)) return;
@@ -144,6 +168,7 @@ function serveApp(ses) {
     if (u.host !== 'app') return new Response('Not found', { status: 404 });
     if (u.pathname === '/api/fetch') return searchProxy(req, u);
     if (u.pathname === '/api/model') return modelRoute(req, u);
+    if (u.pathname === '/api/radio') return radioRelay(req, u);
     /* Torjubel: „Mein Verein“ setzen/lesen (nur eigene Seiten mit x-dw) */
     if (u.pathname === '/api/club') {
       if (req.headers.get('x-dw') !== '1') return new Response('Forbidden', { status: 403 });
@@ -734,6 +759,7 @@ function ipc() {
   const tab = id => tabs.get(Number(id));
   const wcOf = id => { const t = tab(id); return t && t.view ? t.view.webContents : null; };
 
+  h('kino', op => (op === 'stop' ? (kino.stop(), { ok: true }) : kino.start(tabs.get(activeId))));
   h('tools', (op, arg) => { const t = tabs.get(op === 'cap-save' && arg ? Number(arg) : activeId);   /* die Oberfläche weiß den aktiven Tab schon vor showView */ return tools.api(String(op || ''), arg, { wc: t && t.view && !t.view.webContents.isDestroyed() ? t.view.webContents : null, incognito: !!(t && t.incognito) }); });
   h('tab:create', opts => { const id = nextId++; tabs.set(id, { id, view: null, incognito: !!(opts && opts.incognito) }); return id; });
   h('tab:close', id => closeTab(Number(id)));
@@ -993,7 +1019,8 @@ app.whenReady().then(() => {
     ui(type, type === 'open-tab' ? d : { d });
   } });
   friends.init({ userData: app.getPath('userData'), emit: d => ui('friends', { d }), notify: d => ui('friend-note', { d }), room: () => together.room(), active: () => tabs.get(activeId) });
-  together.init({ emit: d => ui('together', { d }), account: () => account.state(), active: () => tabs.get(activeId), go: url => ui('together-go', { url }), onGame: (f, g) => { if (g.race) race.onGame(f, g.race); else if (g.kino) ui('kino', { f, g: g.kino }); } });
+  together.init({ emit: d => ui('together', { d }), account: () => account.state(), active: () => tabs.get(activeId), go: url => ui('together-go', { url }), onGame: (f, g) => { if (g.race) race.onGame(f, g.race); else if (g.kino) kino.onGame(f, g.kino); } });
+  kino.init({ together: op => together.api(op), me: () => together.me(), game: g => together.game(g), active: () => tabs.get(activeId), ui });
   graffiti.init({ ui, account, active: () => tabs.get(activeId) });
   tools.init(app.getPath('userData'));
   neon.init({ tabs: () => [...tabs.values()].filter(t => t.view && !t.view.webContents.isDestroyed()).map(t => t.view.webContents) });

@@ -104,3 +104,17 @@ textarea::placeholder{color:var(--dim)}
   textarea,.out{font-size:20px;padding:14px 16px 8px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Alle Sprachen */
+.langs button.more{color:var(--pink);border:1px dashed rgba(255,122,230,.4)}
+.lang-pick{position:fixed;z-index:50;width:min(420px,calc(100vw - 20px));max-height:min(60vh,460px);display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;
+  background:rgba(13,10,21,.97);border:1px solid rgba(255,122,230,.35);box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 30px rgba(192,32,184,.25);animation:lp-in .35s var(--spring) both}
+@keyframes lp-in{0%{opacity:0;transform:translateY(-10px) scale(.96)}100%{opacity:1;transform:none}}
+.lang-pick input{padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:var(--text);font:14px inherit;outline:none}
+.lang-pick input:focus{border-color:rgba(255,122,230,.5)}
+.lp-grid{overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.lp-grid button{display:flex;align-items:center;gap:8px;text-align:left;padding:7px 9px;border-radius:9px;font-size:13px;color:var(--text)}
+.lp-grid button b{font:700 9.5px var(--mono);letter-spacing:.08em;color:var(--muted);min-width:34px}
+.lp-grid button:hover,.lp-grid button.sel{background:rgba(255,122,230,.12)}
+.lp-grid button.on{background:var(--grad);color:#fff}
+.lp-grid button.on b{color:#fff}

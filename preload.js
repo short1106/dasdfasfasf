@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('dulidan', {
   wrapped: () => ipcRenderer.invoke('wrapped'),
   graffiti: (op, arg) => ipcRenderer.invoke('graffiti', op, arg),
   tools: (op, arg) => ipcRenderer.invoke('tools', op, arg),
+  kino: op => ipcRenderer.invoke('kino', op),
   race: (op, arg) => ipcRenderer.invoke('race', op, arg),
   pet: cfg => ipcRenderer.invoke('pet', cfg),
   keysound: on => ipcRenderer.invoke('keysound', !!on),
