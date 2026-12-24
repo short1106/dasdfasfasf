@@ -71,6 +71,7 @@ object SearchProxy {
             "/api/model" -> return model(ctx, r)
             "/api/account" -> return account(r)
             "/api/friends" -> return friends(r)
+            "/api/radio" -> return radio(ctx, r)
         }
         /* Nur die eigenen Seiten, die beiden Bibliotheken und den geteilten Rechner ausliefern */
         val file = path.removePrefix("/")
@@ -136,6 +137,47 @@ object SearchProxy {
         val b = try { JSONObject(r.url.getQueryParameter("b") ?: "{}") } catch (_: Exception) { JSONObject() }
         val out = try { Friends.api(r.url.getQueryParameter("op") ?: "state", b) } catch (e: Exception) { JSONObject().put("ok", false).put("error", "Interner Fehler") }
         return json(out.toString(), "no-store")
+    }
+
+    /* Weltradio: http-Sender (ohne Verschlüsselung) darf die Seite nicht selbst laden. Wie am PC (radioRelay in main.js)
+       holt die App die Adresse selbst bei Radio-Browser (nur die Sender-ID kommt von der Seite, keine freie Ziel-Adresse)
+       und reicht nur Ton durch. ?probe=1 sagt der Seite, dass es den Durchreicher gibt. */
+    private val RB_ID = Regex("^[0-9a-fA-F-]{36}$")
+    private fun radio(ctx: Context, r: WebResourceRequest): WebResourceResponse {
+        if (r.method != "GET") return status(403)
+        if (r.url.getQueryParameter("probe") != null) return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream("ok".toByteArray()))
+        val id = r.url.getQueryParameter("id") ?: ""
+        if (!RB_ID.matches(id)) return status(400)
+        return try {
+            val info = URL("https://de1.api.radio-browser.info/json/stations/byuuid/$id").openConnection() as HttpURLConnection
+            info.connectTimeout = 8000; info.readTimeout = 9000
+            info.setRequestProperty("User-Agent", appUa(ctx))
+            val arr = org.json.JSONArray(info.inputStream.bufferedReader().use { it.readText() })
+            info.disconnect()
+            val st = arr.optJSONObject(0) ?: return status(404)
+            val target = st.optString("url_resolved").ifBlank { st.optString("url") }
+            if (!target.startsWith("http://") && !target.startsWith("https://")) return status(404)
+            var c = URL(target).openConnection() as HttpURLConnection
+            c.connectTimeout = 8000; c.readTimeout = 20000
+            c.instanceFollowRedirects = true
+            c.setRequestProperty("User-Agent", appUa(ctx)); c.setRequestProperty("Icy-MetaData", "0")
+            var code = c.responseCode
+            /* http → https (oder umgekehrt) folgt HttpURLConnection nicht von selbst */
+            var hops = 0
+            while (code in 301..308 && hops++ < 4) {
+                val loc = c.getHeaderField("Location") ?: break
+                val next = URL(URL(c.url, loc).toString()); c.disconnect()
+                if (next.protocol != "http" && next.protocol != "https") break
+                c = next.openConnection() as HttpURLConnection
+                c.connectTimeout = 8000; c.readTimeout = 20000
+                c.setRequestProperty("User-Agent", appUa(ctx)); c.setRequestProperty("Icy-MetaData", "0")
+                code = c.responseCode
+            }
+            val type = (c.contentType ?: "audio/mpeg").substringBefore(';').trim()
+            /* nur Ton – keine Webseiten oder sonstigen Inhalte durchreichen */
+            if (code !in 200..299 || !(type.startsWith("audio/") || type == "application/ogg" || type == "application/octet-stream")) { c.disconnect(); return status(502) }
+            WebResourceResponse(type, null, 200, "OK", mapOf("Cache-Control" to "no-store"), c.inputStream)
+        } catch (_: Exception) { status(502) }
     }
 
     /* Sprachpakete: einmal laden, Prüfsumme prüfen, in der App ablegen, danach offline (Models.kt) */

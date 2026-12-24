@@ -24,6 +24,7 @@
         android:theme="@style/Dulidan"
         android:hardwareAccelerated="true"
         android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network_security"
         android:supportsRtl="false">
 
         <activity
