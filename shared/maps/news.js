@@ -31,6 +31,7 @@ DO dominicanrepublic 'Dominik. Republik' -70.2 18.7|JM jamaica Jamaika -77.3 18.
     return m && { iso: m[1], g: m[2], de: m[3].replace(/'/g, ''), lng: +m[4], lat: +m[5] };
   }).filter(Boolean);
 const BY_G = new Map(C.map(c => [c.g, c])), BY_ISO = new Map(C.map(c => [c.iso, c]));
+export const COUNTRIES = C;   /* auch für Welt-TV (tv.js) */
 /* GDELT-Serien heißen auf Englisch mit Leerzeichen („United States“) */
 const gKey = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
 

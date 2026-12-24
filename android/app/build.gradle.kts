@@ -57,6 +57,7 @@ val copyVendor by tasks.registering(Copy::class) {
             throw GradleException("node_modules fehlt: im Repo-Ordner zuerst 'npm ci --ignore-scripts' ausführen")
     }
     from(nodeModules.resolve("maplibre-gl/dist")) { include("maplibre-gl.js", "maplibre-gl.css", "LICENSE.txt"); into("vendor/maplibre") }
+    from(nodeModules.resolve("hls.js/dist")) { include("hls.light.min.js"); into("vendor/hls") }
     from(nodeModules.resolve("@browsermt/bergamot-translator")) { include("translator.js", "worker/*.js", "worker/*.wasm", "package.json", "README.md"); into("vendor/bergamot") }
     into(layout.buildDirectory.dir("vendor-assets"))
 }

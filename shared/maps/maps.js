@@ -6,6 +6,7 @@ import { dulidanStyle } from './style.js';
 import { createLogistics } from './logistics.js';
 import { createNews } from './news.js';
 import { createLiveAir } from './live.js';
+import { createLab } from './lab.js';
 
 const $ = s => document.querySelector(s);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,6 +60,7 @@ function setMe(p) {
 }
 map.on('load', async () => {
   setupRouteLayers();
+  LAB.resume();
   const params = new URLSearchParams(location.search);
   const q = params.get('q');
   /* Schon erlaubt (Handy): gleich genau, sonst ungefähr über IP – ohne beim Start nach Erlaubnis zu fragen */
@@ -66,6 +68,7 @@ map.on('load', async () => {
   if (p) setMe(p);
   if (params.get('layer') === 'verkehr') return openTraffic();
   if (params.get('layer') === 'news') return openNews();
+  if (params.get('layer') === 'labor') LAB.open();
   if (q) { $('#q').value = q; const r = await searchPlaces(q).catch(() => []); if (r[0]) return showPlace(r[0], true); }
   if (p) map.flyTo({ center: [p.lng, p.lat], zoom: 12.6, pitch: 55, bearing: -18, duration: reduced ? 0 : 4200, curve: 1.6, essential: true });
 });
@@ -294,7 +297,13 @@ addEventListener('keydown', e => {
   if (e.key === '/') { e.preventDefault(); $('#q').focus(); }
   else if (e.key === 't' || e.key === 'T') { LG.active ? closeTraffic() : openTraffic(); }
   else if (e.key === 'n' || e.key === 'N') { NW.active ? closeNews() : openNews(); }
+  else if (e.key === 'l' || e.key === 'L') LAB.toggle();
 });
+
+/* ===================== Welt-Labor: Satellit, Tag & Nacht, ISS, Naturgewalten, Radio, Grenzen … (lab.js) ===================== */
+const LAB = createLab(map, { h, toast, proxy, reduced });
+window.__lab = LAB;   // für Tests
+$('#labBtn').addEventListener('click', () => LAB.toggle());
 
 /* ===================== Verkehr: beliebte Flug-, Schiffs- und Zugrouten (nicht live) ===================== */
 const LG = createLogistics(map, { onPick: label => toast(label) });

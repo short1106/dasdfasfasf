@@ -46,7 +46,8 @@ const MIME = {
 /* Lokaler Übersetzer: die Bergamot-Engine wird unter /vendor/bergamot/ ausgeliefert */
 const VENDOR = {
   '/vendor/bergamot/': path.join(ROOT, 'node_modules', '@browsermt', 'bergamot-translator') + path.sep,
-  '/vendor/maplibre/': path.join(ROOT, 'node_modules', 'maplibre-gl', 'dist') + path.sep   /* Dulidan Maps */
+  '/vendor/maplibre/': path.join(ROOT, 'node_modules', 'maplibre-gl', 'dist') + path.sep,   /* Dulidan Maps */
+  '/vendor/hls/': path.join(ROOT, 'node_modules', 'hls.js', 'dist') + path.sep   /* Maps: Welt-TV (HLS-Streams) */
 };
 /* Dulidan Maps: Kartenkacheln + Schriften von OpenFreeMap (frei, ohne Schlüssel); DW_MAP_BASE nur für Tests */
 const MAP_CONFIG = process.env.DW_MAP_BASE
@@ -63,10 +64,15 @@ const PROXY_HOSTS = new Set(['html.duckduckgo.com', 'lite.duckduckgo.com', 'duck
   'photon.komoot.io', 'routing.openstreetmap.de', 'get.geojs.io',   /* Maps: Ortssuche, Routen, ungefährer Standort */
   'api.open-meteo.com', 'geocoding-api.open-meteo.com', 'api.frankfurter.dev', 'api.openligadb.de', 'api.jolpi.ca',   /* Sofort-Antworten: Wetter, EZB-Kurse, Fußball, Formel 1 */
   'api.gdeltproject.org', 'news.google.com',
-  'opensky-network.org']);   /* Maps: echte Flugzeuge (OpenSky) */   /* Maps: News pro Land (GDELT, Ausweich Google-News-RSS) */
+  'opensky-network.org',   /* Maps: echte Flugzeuge (OpenSky) */   /* Maps: News pro Land (GDELT, Ausweich Google-News-RSS) */
+  'api.wheretheiss.at', 'earthquake.usgs.gov', 'services.swpc.noaa.gov', 'www.nhc.noaa.gov',   /* Maps: ISS, Erdbeben, Polarlicht, Stürme */
+  'de1.api.radio-browser.info', 'api.panoramax.xyz',   /* Maps: Weltradio, Straßenbilder */
+  'raw.githubusercontent.com']);   /* Maps: Ländergrenzen heute und historisch – nur die Pfade aus PROXY_PATHS */
+/* Bei GitHub nur diese zwei Datensätze, nicht beliebige Dateien */
+const PROXY_PATHS = { 'raw.githubusercontent.com': ['/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson', '/aourednik/historical-basemaps/master/geojson/', '/iptv-org/iptv/master/streams/'] };
 /* GDELT braucht für Länder-Abfragen oft länger als 9 s */
-const SLOW_HOSTS = new Set(['api.gdeltproject.org', 'api.openligadb.de']);
-const OSM_HOSTS = new Set(['photon.komoot.io', 'routing.openstreetmap.de']);
+const SLOW_HOSTS = new Set(['api.gdeltproject.org', 'api.openligadb.de', 'raw.githubusercontent.com']);
+const OSM_HOSTS = new Set(['photon.komoot.io', 'routing.openstreetmap.de', 'de1.api.radio-browser.info', 'api.panoramax.xyz']);
 let proxySes = null;
 /* Eigene Session im Speicher: kein Werbeblocker dazwischen, keine Cookies der Webseiten */
 function proxySession() {
@@ -99,6 +105,8 @@ async function searchProxy(req, u) {
   let target;
   try { target = new URL(u.searchParams.get('u') || ''); } catch { return new Response('Bad request', { status: 400 }); }
   if (target.protocol !== 'https:' || !PROXY_HOSTS.has(target.hostname)) return new Response('Forbidden', { status: 403 });
+  const only = PROXY_PATHS[target.hostname];
+  if (only && (target.pathname.includes('..') || !only.some(p => target.pathname === p || (p.endsWith('/') && target.pathname.startsWith(p))))) return new Response('Forbidden', { status: 403 });
   const post = u.searchParams.get('post');
   /* Nur für Tests: Anfragen an einen lokalen Nachbau der Quellen umleiten */
   const href = process.env.DW_PROXY_BASE ? process.env.DW_PROXY_BASE + '/' + target.hostname + target.pathname + target.search : target.href;

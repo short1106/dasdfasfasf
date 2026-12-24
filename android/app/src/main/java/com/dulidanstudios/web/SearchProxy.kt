@@ -29,10 +29,14 @@ object SearchProxy {
         /* Maps: News pro Land (GDELT) */
         "api.gdeltproject.org", "news.google.com",
         /* Maps: echte Flugzeuge (OpenSky) */
-        "opensky-network.org")
+        "opensky-network.org",
+        /* Maps: ISS, Erdbeben, Polarlicht, Stürme, Weltradio, Straßenbilder, Ländergrenzen (GitHub nur PATHS) */
+        "api.wheretheiss.at", "earthquake.usgs.gov", "services.swpc.noaa.gov", "www.nhc.noaa.gov",
+        "de1.api.radio-browser.info", "api.panoramax.xyz", "raw.githubusercontent.com")
+    private val PATHS = mapOf("raw.githubusercontent.com" to listOf("/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson", "/aourednik/historical-basemaps/master/geojson/", "/iptv-org/iptv/master/streams/"))
     /* OSM-Dienste wollen eine ehrliche App-Kennung statt eines Browser-UA */
-    private val OSM = setOf("photon.komoot.io", "routing.openstreetmap.de")
-    private val FILES = listOf("search/", "maps/", "translate/", "account/", "friends/", "vendor/maplibre/", "vendor/bergamot/")
+    private val OSM = setOf("photon.komoot.io", "routing.openstreetmap.de", "de1.api.radio-browser.info", "api.panoramax.xyz")
+    private val FILES = listOf("search/", "maps/", "translate/", "account/", "friends/", "vendor/maplibre/", "vendor/bergamot/", "vendor/hls/")
     private val MIME = mapOf("html" to "text/html", "css" to "text/css", "js" to "text/javascript", "mjs" to "text/javascript", "json" to "application/json",
         "webp" to "image/webp", "woff2" to "font/woff2", "png" to "image/png", "svg" to "image/svg+xml", "wasm" to "application/wasm")
     private const val MAP_CONFIG = """{"tiles":"https://tiles.openfreemap.org/planet","glyphs":"https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"}"""
@@ -86,12 +90,14 @@ object SearchProxy {
         if (r.method != "GET" || !trusted(r)) return status(403)
         val target = try { URL(r.url.getQueryParameter("u") ?: "") } catch (_: Exception) { return status(400) }
         if (target.protocol != "https" || target.host !in SOURCES) return status(403)
+        val only = PATHS[target.host]
+        if (only != null && (target.path.contains("..") || only.none { target.path == it || (it.endsWith("/") && target.path.startsWith(it)) })) return status(403)
         val post = r.url.getQueryParameter("post")
         val out = JSONObject()
         try {
             val c = target.openConnection() as HttpURLConnection
             /* GDELT braucht für Länder-Abfragen oft länger */
-            c.connectTimeout = 8000; c.readTimeout = if (target.host == "api.gdeltproject.org" || target.host == "api.openligadb.de") 25000 else 9000
+            c.connectTimeout = 8000; c.readTimeout = if (target.host == "api.gdeltproject.org" || target.host == "api.openligadb.de" || target.host == "raw.githubusercontent.com") 25000 else 9000
             c.setRequestProperty("User-Agent", if (target.host in OSM) appUa(ctx) else ua)
             c.setRequestProperty("Accept-Language", "de-DE,de;q=0.9,en;q=0.6")
             if (target.host.endsWith("duckduckgo.com")) c.setRequestProperty("Referer", "https://duckduckgo.com/")
