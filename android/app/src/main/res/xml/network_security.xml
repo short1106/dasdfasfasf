@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dulidan Web ist ein Browser: http-Seiten und http-Radiosender (Durchreicher in SearchProxy.radio) wie in Chrome erlauben.
+     Ab Android 9 wäre unverschlüsselter Verkehr sonst für die ganze App gesperrt. Vertraut wird nur den System-Zertifikaten. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

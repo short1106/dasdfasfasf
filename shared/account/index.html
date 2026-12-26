@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Dulidan-Konto</title>
+<link rel="icon" href="../search/logo-mark.webp">
+<link rel="stylesheet" href="account.css">
+<script type="module" src="account.js"></script>
+</head>
+<body class="boot">
+  <canvas id="sky" class="sky" aria-hidden="true"></canvas>
+
+  <header class="top">
+    <div class="brand"><img src="../search/logo-mark.webp" alt=""><span>DULIDAN<i>KONTO</i></span></div>
+    <div class="e2e" title="Ende-zu-Ende verschlüsselt: Schlüssel entsteht aus deinem Passwort auf dem Gerät">
+      <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>
+      <span>Ende-zu-Ende verschlüsselt</span>
+    </div>
+  </header>
+
+  <!-- ===== Nicht eingerichtet ===== -->
+  <main class="view" id="vNoServer" hidden>
+    <section class="card glass center">
+      <h1 class="big">Server noch <em>nicht verbunden</em></h1>
+      <p class="muted">Dulidan-Konten laufen über ein eigenes Supabase-Projekt. Sobald es eingetragen ist, kannst du dich hier registrieren.</p>
+    </section>
+  </main>
+
+  <!-- ===== Anmelden / Registrieren ===== -->
+  <main class="view" id="vAuth" hidden>
+    <section class="hero">
+      <h1 class="big" id="authTitle"><span class="w">Ein</span> <span class="w">Konto.</span> <em class="w">Alle</em> <em class="w">Geräte.</em></h1>
+      <p class="muted lead">Lesezeichen, Verlauf, offene Tabs und dein Design – auf PC und Handy gleich. Verschlüsselt, bevor es das Gerät verlässt.</p>
+      <p class="prem-need" id="premNeed" hidden>✦ Für Dulidan Premium erst anmelden oder ein Konto erstellen – danach geht es direkt weiter.</p>
+    </section>
+    <form class="card glass auth" id="authForm" autocomplete="on" novalidate>
+      <div class="seg" role="tablist">
+        <button type="button" class="on" data-mode="login" role="tab">Anmelden</button>
+        <button type="button" data-mode="register" role="tab">Registrieren</button>
+        <i class="seg-glow"></i>
+      </div>
+      <label class="fld only-reg"><span>Name</span><input id="fName" name="name" autocomplete="nickname" maxlength="60" placeholder="Wie sollen wir dich nennen?"></label>
+      <label class="fld"><span>E-Mail</span><input id="fEmail" name="email" type="email" autocomplete="email" required placeholder="du@beispiel.de"></label>
+      <label class="fld"><span>Passwort</span><input id="fPw" name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="mindestens 8 Zeichen"></label>
+      <label class="fld only-reg"><span>Passwort wiederholen</span><input id="fPw2" type="password" autocomplete="new-password" minlength="8"></label>
+      <div class="meter only-reg" aria-hidden="true"><i id="meter"></i></div>
+      <p class="warn only-reg">Wichtig: Dein Passwort ist auch der Schlüssel zu deinen Daten. Niemand – auch Dulidan nicht – kann es zurücksetzen. Vergessen heißt: synchronisierte Daten sind weg.</p>
+      <p class="msg" id="authMsg" role="status"></p>
+      <button class="go" type="submit" id="authGo"><span class="go-t">Anmelden</span><i class="go-beam"></i></button>
+    </form>
+    <div class="forge" id="forge" hidden aria-live="polite">
+      <div class="forge-ring"><i></i><i></i><i></i></div>
+      <b>Schlüssel wird geschmiedet …</b>
+      <small>100.000 Runden PBKDF2 · AES-256</small>
+    </div>
+  </main>
+
+  <!-- ===== Angemeldet ===== -->
+  <main class="view" id="vMe" hidden>
+    <section class="me card glass">
+      <div class="ava" id="ava"><i class="ava-ring"></i><b id="avaI">D</b></div>
+      <div class="who">
+        <h1><span id="meName">–</span><b class="role" id="meRole" hidden></b></h1>
+        <p class="muted" id="meMail">–</p>
+        <p class="sync-line"><i class="dot" id="syncDot"></i><span id="syncTxt">–</span></p>
+      </div>
+      <div class="me-act">
+        <button class="btn pri" id="btnSync"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg><span>Jetzt synchronisieren</span></button>
+        <button class="btn ghost" id="btnOut">Abmelden</button>
+      </div>
+    </section>
+
+    <section class="what">
+      <div class="chip-k" data-k="bm"><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg><b id="cBm">0</b><span>Lesezeichen</span></div>
+      <div class="chip-k" data-k="hist"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg><b id="cHist">0</b><span>Verlauf</span></div>
+      <div class="chip-k" data-k="tabs"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M3 10h18M8 6V4h8v2"/></svg><b id="cTabs">0</b><span>Tabs anderer Geräte</span></div>
+      <div class="chip-k" data-k="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><b>✓</b><span>Einstellungen &amp; Design</span></div>
+    </section>
+
+    <!-- ===== Dulidan Premium (Stripe, 6 €/Monat) ===== -->
+    <section class="prem card" id="premium" hidden>
+      <i class="prem-holo" aria-hidden="true"></i>
+      <div class="prem-head">
+        <span class="prem-crown" aria-hidden="true">✦</span>
+        <div><h2>Dulidan <em>Premium</em></h2><p class="muted" id="premTxt">–</p></div>
+        <b class="prem-price" id="premPrice">6 € / Monat</b>
+      </div>
+      <ul class="prem-list">
+        <li><b>Disko-Modus</b> – Musik im Vollbild mit Lyrics, Drops und Partikeln</li>
+        <li><b>Lyric Motion</b> – 3D-Lyrics in 10 Welten</li>
+        <li><b>Welt-Labor in Maps</b> – Welt-TV, Weltradio, Satellit, ISS, Schatzsuche, Erdbeben, Polarlicht und mehr</li>
+      </ul>
+      <div class="prem-acts">
+        <button class="btn pri prem-buy" id="premBuy"><span>Premium holen</span></button>
+        <button class="btn ghost" id="premPortal" hidden>Abo verwalten / kündigen</button>
+        <button class="btn ghost" id="premCheck">Status prüfen</button>
+      </div>
+      <p class="muted prem-fine">Bezahlt wird sicher bei Stripe (Karte, PayPal, Apple Pay, Google Pay). Monatlich kündbar. Nach dem Bezahlen schaltet sich Premium in etwa einer Minute frei.</p>
+    </section>
+
+    <section class="block">
+      <h2>Deine Geräte</h2>
+      <div class="dev self card glass">
+        <span class="dev-ico" id="selfIco"></span>
+        <div class="dev-main">
+          <input class="dev-name" id="selfName" maxlength="40" aria-label="Name dieses Geräts">
+          <small class="muted">Dieses Gerät · Name anklicken zum Ändern</small>
+        </div>
+        <span class="tag live">HIER</span>
+      </div>
+      <div id="devs" class="devs"></div>
+      <p class="muted empty" id="devEmpty">Melde dich auf deinem Handy oder einem zweiten PC mit demselben Konto an – dann tauchen hier dessen offene Tabs auf.</p>
+    </section>
+
+    <section class="block">
+      <h2>Lesezeichen <small class="muted" id="bmHint"></small></h2>
+      <div id="bms" class="bms"></div>
+    </section>
+
+    <section class="block">
+      <h2>Ein Konto für alles von Dulidan</h2>
+      <div class="apps">
+        <div class="app on"><b>Dulidan Web</b><small>Sync aktiv</small></div>
+        <div class="app"><b>Dulidanopoly</b><small>bald</small></div>
+        <div class="app"><b>Dulidan Works</b><small>bald</small></div>
+        <div class="app"><b>dulidan-studios.com</b><small>bald</small></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+</body>
+</html>
