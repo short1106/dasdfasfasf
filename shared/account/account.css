@@ -177,3 +177,28 @@ body[data-role=dev] .ava b,body[data-role=admin] .ava b{animation:roleSpin 6s li
 body[data-role=dev] .ava-ring,body[data-role=admin] .ava-ring{border-color:#7af3ff;box-shadow:0 0 22px rgba(122,243,255,.55)}
 @keyframes roleSpin{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:reduce){.role,.role::after,body[data-role] .ava,body[data-role] .ava b{animation:none}}
+
+/* ===== Dulidan Premium ===== */
+.prem-need{margin-top:14px;padding:10px 14px;border-radius:14px;border:1px solid rgba(255,211,110,.45);background:rgba(255,184,77,.08);color:#ffd36e;font-size:13.5px}
+.prem{position:relative;overflow:hidden;margin:18px 0;border:1px solid rgba(255,122,230,.4);background:linear-gradient(140deg,rgba(129,34,181,.3),rgba(14,10,22,.85) 55%,rgba(122,243,255,.1))}
+.prem-holo{position:absolute;inset:-60%;background:conic-gradient(from 0deg,transparent,rgba(255,122,230,.16),transparent 25%,rgba(255,211,110,.14),transparent 50%,rgba(122,243,255,.14),transparent 75%);animation:spin 9s linear infinite;pointer-events:none}
+.prem>*:not(.prem-holo){position:relative}
+.prem-head{display:flex;align-items:center;gap:14px}
+.prem-head h2{margin:0}
+.prem-head p{margin:4px 0 0}
+.prem-crown{font-size:38px;line-height:1;color:#ffd36e;text-shadow:0 0 18px #ffb84d,0 0 44px var(--pink);animation:premPulse 1.8s ease-in-out infinite}
+.prem-price{margin-left:auto;padding:8px 14px;border-radius:99px;font:700 13px/1 "JetBrains Mono",monospace;letter-spacing:.04em;color:#07060b;background:linear-gradient(90deg,#ffd36e,var(--pink),#7af3ff);background-size:200% 100%;animation:premShine 3s linear infinite;white-space:nowrap}
+.prem-list{margin:16px 0;padding:0;list-style:none;display:grid;gap:8px}
+.prem-list li{padding-left:24px;position:relative;font-size:14px;color:var(--mut)}
+.prem-list li::before{content:"✦";position:absolute;left:2px;color:var(--pink)}
+.prem-list b{color:var(--txt)}
+.prem-acts{display:flex;flex-wrap:wrap;gap:10px}
+.prem-buy{background:linear-gradient(90deg,#ffb84d,var(--pink),var(--mag))!important;box-shadow:0 10px 40px -10px var(--pink)}
+.prem-buy:disabled{opacity:.45;cursor:not-allowed}
+.prem-fine{margin:14px 0 0;font-size:12px}
+.prem.on{border-color:rgba(255,211,110,.6);box-shadow:0 0 60px -20px #ffb84d}
+.prem.wow{animation:premWow 1.2s var(--spring)}
+@keyframes premPulse{50%{transform:scale(1.15) rotate(12deg)}}
+@keyframes premShine{to{background-position:200% 0}}
+@keyframes premWow{0%{transform:scale(.94);filter:brightness(2.2)}60%{transform:scale(1.03)}100%{transform:none;filter:none}}
+@media (prefers-reduced-motion:reduce){.prem-holo,.prem-crown,.prem-price{animation:none}}

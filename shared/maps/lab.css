@@ -172,3 +172,15 @@
   .lab-rows{grid-template-columns:1fr 1fr}
   .xp-hud{top:auto;bottom:calc(62vh + 20px)}
 }
+/* Premium-Sperre: schillernde Karte statt der Ebenen */
+.lab [hidden]{display:none!important}
+.lab-lock{position:relative;margin-top:10px;padding:22px 18px 18px;border-radius:18px;text-align:center;overflow:hidden;border:1px solid rgba(255,122,230,.45);background:linear-gradient(140deg,rgba(129,34,181,.35),rgba(192,32,184,.18) 45%,rgba(122,243,255,.14));box-shadow:0 0 40px -12px #c020b8 inset}
+.lab-lock::before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent,rgba(255,122,230,.25),transparent 30%,rgba(122,243,255,.2),transparent 60%);animation:labHolo 6s linear infinite;pointer-events:none}
+.lab-lock>*{position:relative}
+.lab-crown{font-size:34px;line-height:1;color:#ffd36e;text-shadow:0 0 18px #ffb84d,0 0 40px #ff7ae6;animation:labPulse 1.8s ease-in-out infinite}
+.lab-lock b{display:block;margin:8px 0 6px;font-size:17px;letter-spacing:.02em}
+.lab-lock p{margin:0 0 14px;font-size:12.5px;line-height:1.5;color:var(--muted,#a49cb6)}
+.lab-buy{padding:10px 20px;border-radius:999px;border:0;font:700 13px/1 inherit;color:#07060b;background:linear-gradient(90deg,#ffd36e,#ff7ae6,#7af3ff);background-size:200% 100%;animation:labShine 3s linear infinite;cursor:pointer;box-shadow:0 8px 30px -8px #ff7ae6}
+@keyframes labHolo{to{transform:rotate(360deg)}}
+@keyframes labPulse{50%{transform:scale(1.15)}}
+@keyframes labShine{to{background-position:200% 0}}

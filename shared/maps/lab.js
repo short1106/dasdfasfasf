@@ -207,6 +207,7 @@ export function createLab(map, base) {
   }
   async function start(key) {
     const m = mods.find(x => x.key === key); if (!m || on.has(key)) return;
+    if (!(prem ?? await premium())) { open(); return; }
     on.add(key); mark();
     /* Welt-Ansichten wirken nur von oben: Neigung raus */
     if (m.flat && map.getPitch() > 5) map.easeTo({ pitch: 0, bearing: 0, duration: base.reduced ? 0 : 900 });
@@ -219,7 +220,24 @@ export function createLab(map, base) {
     try { m.stop(); } catch {}
     mark(); cards(); save();
   }
-  function open() { panel.hidden = false; mark(); cards(); }
+  /* Premium: das Welt-Labor gehört zu Dulidan Premium. Kennt die Plattform noch kein Premium (Feld fehlt), bleibt es offen. */
+  let prem = null;
+  async function premium() {
+    try {
+      const st = await (await fetch('/api/account?op=state', { headers: { 'x-dw': '1' } })).json();
+      prem = !st || !st.premium ? true : !!st.premium.on;
+    } catch { prem = prem ?? true; }   /* ohne Antwort (Testseite ohne Main) nicht sperren */
+    panel.dataset.premium = prem ? '1' : '0';
+    return prem;
+  }
+  const lock = h('div', { class: 'lab-lock' },
+    h('div', { class: 'lab-crown' }, '✦'),
+    h('b', {}, 'Welt-Labor ist Premium'),
+    h('p', {}, 'Welt-TV, Weltradio, Satellit, ISS, Schatzsuche, Erdbeben, Polarlicht, Größenvergleich, Grenzen früher und mehr – mit Dulidan Premium für 6 € im Monat.'),
+    h('button', { class: 'lab-buy', id: 'labBuy', onclick: () => { location.href = '../account/index.html#premium'; } }, 'Premium holen'));
+  panel.insertBefore(lock, rows);
+  function paintLock() { lock.hidden = !!prem; rows.hidden = !prem; cardBox.hidden = !prem; }
+  async function open() { panel.hidden = false; await premium(); paintLock(); mark(); cards(); }
   function close() { panel.hidden = true; mark(); }
 
   map.on('click', e => { if (owner && owner.click) owner.click(e); });
@@ -230,7 +248,7 @@ export function createLab(map, base) {
   /* gemerkte Ebenen (Satellit, Tag & Nacht) gleich wieder an */
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch {}
-  const resume = () => { for (const k of saved) start(k); };
+  const resume = async () => { if (saved.length && !(await premium())) return; for (const k of saved) start(k); };
 
   return { open, close, toggle: () => (panel.hidden ? open() : close()), start, off, on, ctx, resume, claimed: () => !!owner, get open_() { return !panel.hidden; } };
 }

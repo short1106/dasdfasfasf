@@ -102,6 +102,7 @@ function render(s) {
   if (!s.configured) { show('vNoServer'); setNodes(0); return; }
   if (!s.signedIn) {
     show('vAuth');
+    $('#premNeed').hidden = location.hash !== '#premium';
     setNodes(0);
     if (s.error && !$('#authMsg').textContent) $('#authMsg').textContent = s.error;
     return;
@@ -151,8 +152,35 @@ function render(s) {
     for (const b of s.bookmarks.slice(0, 60)) box.append(linkRow(b));
     $('#bmHint').textContent = s.bookmarks.length ? '· auf allen Geräten gleich' : '· noch keine – Stern in der Adressleiste';
   }
+  paintPremium(s, prev);
   if (prev && prev.syncing && !s.syncing && !s.error) pulse();
 }
+
+/* ===== Premium: nur wenn die Plattform es kennt (Feld fehlt auf Android noch) ===== */
+let premJump = location.hash === '#premium';
+function paintPremium(s, prev) {
+  const box = $('#premium'), p = s.premium;
+  box.hidden = !p;
+  if (!p) return;
+  const dev = s.user && s.user.role === 'dev';
+  box.classList.toggle('on', !!p.on);
+  document.body.classList.toggle('premium', !!p.on);
+  const until = p.until ? new Date(p.until).toLocaleDateString('de-DE') : '';
+  $('#premTxt').textContent = p.on ? (dev && !(p.until > Date.now()) ? 'Aktiv · als DEV immer frei' : 'Aktiv · bezahlt bis ' + until) : p.link ? 'Schalte Disko, Lyric Motion und das Welt-Labor frei.' : 'Kommt bald – Bezahlen ist noch nicht eingerichtet.';
+  $('#premPrice').textContent = p.on ? 'AKTIV' : p.price || '6 € / Monat';
+  $('#premBuy').hidden = !!p.on;
+  $('#premBuy').disabled = !p.link;
+  $('#premPortal').hidden = !(p.on && p.portal && p.until > Date.now());
+  if (prev && prev.premium && !prev.premium.on && p.on) { toast('✦ Premium ist aktiv – viel Spaß!'); box.classList.remove('wow'); void box.offsetWidth; box.classList.add('wow'); }
+  if (premJump) { premJump = false; setTimeout(() => box.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' }), 200); }
+}
+$('#premBuy').onclick = async () => {
+  const r = await api('premium', {});
+  if (r.error) return toast(r.error);
+  toast('Stripe-Kasse geöffnet · nach dem Bezahlen hierher zurück');
+};
+$('#premPortal').onclick = async () => { const r = await api('premium', { portal: true }); if (r.error) toast(r.error); };
+$('#premCheck').onclick = async () => { document.body.classList.add('syncing'); const s = await api('sync'); render(s); toast(s.premium && s.premium.on ? '✦ Premium ist aktiv' : 'Noch kein Premium gefunden – kann nach dem Bezahlen eine Minute dauern'); };
 
 /* ===== Anmelden / Registrieren ===== */
 const form = $('#authForm');

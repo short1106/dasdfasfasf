@@ -392,6 +392,8 @@ const DISCO_WORLD = 1337;
 let discoCode = null, discoWasFull = false;
 async function discoStart(id) {
   const t = tabs.get(id);
+  /* Premium-Funktion: ohne Abo zeigt die Oberfläche die Premium-Karte */
+  if (t && !account.isPremium()) return 'premium';
   if (!t || !t.view || id !== activeId || discoId === id) return false;
   if (discoId != null) discoStop();
   /* Lyric-Motion-Engine zuerst, dann die Disko-Ebene – beide laufen in derselben isolierten Welt */

@@ -13,7 +13,7 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FEHLER ') + m); if (!c) fails
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const app = await _electron.launch({ executablePath: APP + '/node_modules/electron/dist/electron', args: [APP, '--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
-    env: { ...process.env, DW_MAP_BASE: 'http://127.0.0.1:8796', DW_PROXY_BASE: 'http://127.0.0.1:8799' } });
+    env: { ...process.env, DW_PREMIUM: '1', DW_MAP_BASE: 'http://127.0.0.1:8796', DW_PROXY_BASE: 'http://127.0.0.1:8799' } });
   const page = await app.firstWindow();
   const errs = []; page.on('pageerror', e => errs.push('UI ' + e.message));
   await wait(1500); await page.keyboard.press('Escape'); await wait(2500);

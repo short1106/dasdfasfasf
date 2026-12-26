@@ -63,6 +63,7 @@ export function initAccount(c) {
 /* Palette: Konto öffnen, Jetzt synchronisieren, Tabs der anderen Geräte */
 export function accountCommands() {
   const out = [{ icon: 'user', name: state && state.signedIn ? 'Dulidan-Konto (' + (state.user.name || state.user.email) + ')' : 'Dulidan-Konto: anmelden / registrieren', key: '', run: () => ctx.open(ACCOUNT_PAGE) }];
+  out.push({ icon: 'star', name: state && state.premium && state.premium.on ? 'Dulidan Premium (aktiv)' : 'Dulidan Premium holen (6 € / Monat)', key: '', run: () => ctx.open(ACCOUNT_PAGE + '#premium') });
   if (state && state.signedIn) {
     out.push({ icon: 'reload', name: 'Konto jetzt synchronisieren', key: '', run: () => { api.account.sync(); ctx.toast('☁ Synchronisiere …'); } });
     for (const d of state.devices || []) for (const t of (d.tabs || []).slice(0, 20)) out.push({ icon: 'globe', name: `Tab von ${d.name}: ${t.title || t.url}`, key: '', run: () => ctx.newTab(t.url) });

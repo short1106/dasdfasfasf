@@ -5,7 +5,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   fs.mkdirSync(path.join(SP, 'shots7'), { recursive: true });
   const page_ = process.argv[2] || 'video.html';
-  const app = await _electron.launch({ executablePath: APP + '/node_modules/electron/dist/electron', args: [APP, '--no-sandbox', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'], env: { ...process.env, DW_LYRICS_BASE: 'http://127.0.0.1:8798' } });
+  const app = await _electron.launch({ executablePath: APP + '/node_modules/electron/dist/electron', args: [APP, '--no-sandbox', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'], env: { ...process.env, DW_PREMIUM: '1', DW_LYRICS_BASE: 'http://127.0.0.1:8798' } });
   const page = await app.firstWindow();
   const errs = []; page.on('pageerror', e => errs.push('UI ' + e.message));
   app.process().stdout.on('data', d => { const s = String(d); if (/disco|Error|error/i.test(s)) process.stdout.write('[main] ' + s); });

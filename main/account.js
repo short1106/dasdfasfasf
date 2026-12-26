@@ -30,6 +30,13 @@ function config() {
   } catch {}
   return null;
 }
+/* Premium-Links aus config.json (Stripe Payment Link + Kundenportal; beides öffentliche Adressen, keine Geheimnisse) */
+function premiumConfig() {
+  let c = {};
+  try { c = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'shared', 'account', 'config.json'), 'utf8')).premium || {}; } catch {}
+  const link = process.env.DW_PREMIUM_LINK || c.link || '', portal = process.env.DW_PREMIUM_PORTAL || c.portal || '';
+  return { link: /^https:\/\//.test(link) || process.env.DW_PREMIUM_LINK ? link : '', portal: /^https:\/\//.test(portal) || process.env.DW_PREMIUM_PORTAL ? portal : '', price: c.price || '6 € / Monat' };
+}
 
 /* ===== Krypto ===== */
 const norm = e => String(e || '').normalize('NFC').trim().toLowerCase();
@@ -278,6 +285,17 @@ async function loadRole() {
     if (role !== (S.user.role || '')) { S.user.role = role; save(); }
   } catch {}   /* Tabelle fehlt noch (altes Schema): einfach ohne Rolle */
 }
+/* Premium aus public.premium (schreibt nur der Stripe-Webhook); dev bekommt es immer */
+async function loadPremium() {
+  try {
+    const r = await authed('GET', '/rest/v1/premium?select=until,status&limit=1');
+    const until = Array.isArray(r) && r[0] ? Date.parse(r[0].until) || 0 : 0;
+    if (until !== (S.user.premUntil || 0)) { S.user.premUntil = until; save(); }
+  } catch {}
+}
+/* Test-Haken DW_PREMIUM nur in der Entwicklung, nie in der installierten App */
+const TEST_PREMIUM = process.env.DW_PREMIUM === '1' && !(require('electron').app || {}).isPackaged;
+const isPremium = () => TEST_PREMIUM || !!(S && S.user && (S.user.role === 'dev' || (S.user.premUntil || 0) > Date.now()));
 async function syncNow() {
   if (busy) return busy;
   if (!S.user || !config()) return publicState();
@@ -287,6 +305,7 @@ async function syncNow() {
       await pull();
       await push();
       await loadRole();
+      await loadPremium();
       S.lastSync = Date.now(); lastErr = ''; dirty = false;
     } catch (e) {
       lastErr = e.auth ? lastErr : friendly(e);
@@ -320,6 +339,7 @@ function publicState() {
     configured: !!c,
     signedIn: !!S.user,
     user: S.user ? { email: S.user.email, name: S.user.name, role: S.user.role || '' } : null,
+    premium: { on: isPremium(), until: S.user ? S.user.premUntil || 0 : 0, ...premiumConfig() },
     device: { id: S.deviceId, name: S.deviceName, platform: 'windows' },
     lastSync: S.lastSync, syncing: !!busy, error: lastErr,
     counts: { bm: (local.bm || []).length, hist: (local.hist || []).length },
@@ -334,6 +354,15 @@ async function api(op, body = {}) {
     case 'register': return signIn({ ...body, register: true });
     case 'logout': return signOut();
     case 'sync': return syncNow();
+    /* Premium kaufen: Payment Link mit Konto-ID (der Webhook ordnet die Zahlung darüber zu) im Tab öffnen */
+    case 'premium': {
+      const c = premiumConfig();
+      if (!S.user) return { error: 'Erst anmelden' };
+      const url = body.portal ? c.portal : c.link && (c.link + (c.link.includes('?') ? '&' : '?') + 'client_reference_id=' + encodeURIComponent(S.user.id) + '&prefilled_email=' + encodeURIComponent(S.user.email));
+      if (!url) return { error: 'Premium ist noch nicht eingerichtet' };
+      send('open-tab', { url });
+      return { ok: true };
+    }
     case 'device': {
       const n = String(body.name || '').trim().slice(0, 40);
       if (n) { S.deviceName = n; save(); if (local.tabs) local.tabs.t = Date.now(); syncNow(); }
@@ -368,4 +397,4 @@ function remoteKey() {
   return crypto.createHmac('sha256', Buffer.from(sec.keys.idk, 'base64')).update('dulidan-remote:v1').digest('hex');
 }
 
-module.exports = { init, api, setLocal, syncNow, flush, rest, onBeforeSignOut, remoteKey, state: publicState, _crypto: { deriveKeys, recId, seal, open } };
+module.exports = { init, api, setLocal, syncNow, flush, rest, onBeforeSignOut, remoteKey, isPremium, state: publicState, _crypto: { deriveKeys, recId, seal, open } };

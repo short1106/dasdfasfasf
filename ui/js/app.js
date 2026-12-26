@@ -33,6 +33,7 @@ import { initPiano, togglePiano } from './piano.js';
 import { initInventory, onInv, invCommands } from './inventory.js';
 import { initTools, toolCommands, onArchaeo, archNav, archRefresh, capsuleSave } from './tools.js';
 import { initRemote, remoteCommands } from './remote.js';
+import { initPremium, openPremium } from './premium.js';
 import { initPinball, startPinball } from './pinball.js';
 import { initFriends, friendsCommands, openFriends } from './friends.js';
 import { initWrapped, openWrapped } from './wrapped.js';
@@ -88,6 +89,7 @@ async function startDisco() {
   if (!active || active.home) return toast('Spiel erst Musik oder ein Video in einem Tab ab');
   shockwave(discoBtn);
   const ok = await api.disco.start(active.id);
+  if (ok === 'premium') return openPremium('disco');
   if (ok) bump('disco');
   if (!ok) toast('Disko-Modus braucht einen Tab mit Musik oder Video');
 }
@@ -977,6 +979,7 @@ async function start() {
   initFun({ isHome: () => !active || active.home });
   initPiano();
   initInventory();
+  initPremium({ open: url => { const ex = strip.ids().map(id => tabs.get(id)).find(t => t && t.url && t.url.startsWith(ACCOUNT_PAGE)); if (ex) { activate(ex); go(ex, url); } else newTab(url); } });
   initRemote({ tabs: () => strip.ids().map(id => tabs.get(id)).filter(Boolean).map(t => Object.assign(t, { active: t === active })), active: () => active, activate: t => activate(t), closeTab: t => closeTab(t), newTab: () => newTab(), go: url => (active ? go(active, url) : newTab(url)), back: () => active && back(active), forward: () => active && forward(active), reload: () => active && reload(active), home: () => active && goHome(active), zoom: d => zoom(d), disco: () => startDisco(), overview: () => ov.toggle() });
   initTools({ activeId: () => active && active.id, open: url => newTab(url), navigate: url => active && go(active, url), onOverdrive: on => { document.documentElement.dataset.anim = on ? 'aus' : settings.anim; } });
   initPinball({ tabs: () => strip.ids().map(id => tabs.get(id)).filter(t => t && !t.home).map(t => ({ title: t.title || hostOf(t.url || ''), favicon: t.favicon })) });

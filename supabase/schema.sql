@@ -104,6 +104,24 @@ alter table public.roles enable row level security;
 drop policy if exists "rolle lesen" on public.roles;
 create policy "rolle lesen" on public.roles for select using (auth.uid() = user_id);
 
+-- ===== Premium (6 €/Monat über Stripe) – für alle Dulidan-Apps =====
+-- Jedes Konto liest nur die eigene Zeile. Schreiben darf NUR die Edge Function „stripe-webhook“
+-- (läuft mit dem service_role-Schlüssel, der nur in Supabase liegt, nie in den Apps oder im Repo).
+-- Von Hand verschenken (SQL Editor):
+--   insert into public.premium (user_id, until) select id, now() + interval '1 year' from auth.users where email = 'freund@mail.de'
+--     on conflict (user_id) do update set until = excluded.until;
+create table if not exists public.premium (
+  user_id    uuid primary key references auth.users on delete cascade,
+  until      timestamptz not null,                 -- Premium gilt bis hier (Abo verlängert sich über den Webhook)
+  status     text not null default 'active',       -- Stripe-Status: active, trialing, past_due, canceled …
+  customer   text,                                 -- Stripe-Kunde (cus_…), nur für den Webhook
+  sub        text,                                 -- Stripe-Abo (sub_…)
+  updated_at timestamptz not null default now()
+);
+alter table public.premium enable row level security;
+drop policy if exists "premium lesen" on public.premium;
+create policy "premium lesen" on public.premium for select using (auth.uid() = user_id);
+
 -- ===== Freunde + Online-Status – für alle Dulidan-Apps =====
 -- Jedes Profil hat einen Freundescode (8 Zeichen, ohne I/L/O/0/1). Wer ihn kennt, kann eine Anfrage schicken.
 -- Freundschaften und Status gehen NUR über die Funktionen unten (security definer): Tabellen sind direkt

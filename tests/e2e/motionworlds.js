@@ -11,7 +11,7 @@ const B = 'http://127.0.0.1:8798';
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const app = await _electron.launch({ executablePath: APP + '/node_modules/electron/dist/electron', args: [APP, '--no-sandbox', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
-    env: { ...process.env, DW_LYRICS_BASE: B, DW_NETEASE_BASE: B, DW_ITUNES_BASE: B } });
+    env: { ...process.env, DW_PREMIUM: '1', DW_LYRICS_BASE: B, DW_NETEASE_BASE: B, DW_ITUNES_BASE: B } });
   const page = await app.firstWindow();
   const errs = []; page.on('pageerror', e => errs.push('UI ' + e.message));
   await wait(1500); await page.keyboard.press('Escape'); await wait(2500);

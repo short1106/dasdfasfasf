@@ -136,3 +136,17 @@ html.crt .crt-coin{display:block;position:absolute;left:0;right:0;bottom:7%;z-in
 @keyframes mgIn{from{transform:translate(-50%,40px) scale(.8);opacity:0}}
 @keyframes mgOut{to{transform:translate(-50%,30px) scale(.9);opacity:0}}
 .mini-game canvas{display:block;border-radius:18px;box-shadow:0 20px 60px -20px #000,0 0 40px -14px var(--mag)}
+/* ===== Premium-Karte ===== */
+.pm-card{position:relative;overflow:hidden;width:min(400px,calc(100vw - 40px));display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 26px 22px;border-radius:26px;text-align:center;background:linear-gradient(150deg,rgba(129,34,181,.55),rgba(14,10,22,.95) 55%,rgba(122,243,255,.15));border:1px solid rgba(255,122,230,.5);box-shadow:0 30px 90px -20px #000,0 0 60px -20px var(--pink);animation:qrPop .6s var(--spring) both}
+.pm-holo{position:absolute;inset:-60%;background:conic-gradient(from 0deg,transparent,rgba(255,122,230,.2),transparent 25%,rgba(255,211,110,.18),transparent 50%,rgba(122,243,255,.18),transparent 75%);animation:pmSpin 8s linear infinite;pointer-events:none}
+.pm-card>*:not(.pm-holo){position:relative}
+.pm-crown{font-size:46px;line-height:1;color:#ffd36e;text-shadow:0 0 20px #ffb84d,0 0 50px var(--pink);animation:pmPulse 1.6s ease-in-out infinite}
+.pm-card small{font-size:10px;letter-spacing:.3em;color:var(--pink)}
+.pm-t{font:700 21px/1.2 var(--sans)}
+.pm-s{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.pm-list{margin:6px 0 10px;padding:0;list-style:none;display:grid;gap:5px;font-size:13px}
+.pm-list li::before{content:"✦ ";color:var(--pink)}
+.pm-acts{display:flex;gap:10px}
+.pm-buy{background:linear-gradient(90deg,#ffb84d,var(--pink),var(--mag))!important;color:#07060b!important;font-weight:700}
+@keyframes pmSpin{to{transform:rotate(360deg)}}
+@keyframes pmPulse{50%{transform:scale(1.15) rotate(12deg)}}

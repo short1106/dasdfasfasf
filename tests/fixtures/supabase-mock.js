@@ -6,7 +6,8 @@ const users = new Map();      /* email → {id, pw, meta} */
 const tokens = new Map();     /* access/refresh → userId */
 const vault = new Map();      /* userId|app|kind|id → row */
 const profiles = new Map();
-const roles = new Map();      /* userId → dev/admin/tester (in echt nur per SQL-Editor) */
+const roles = new Map();
+const premium = new Map();    /* userId → bis (ms); in echt schreibt nur der Stripe-Webhook */      /* userId → dev/admin/tester (in echt nur per SQL-Editor) */
 /* Freunde wie supabase/schema.sql: Code je Profil, Anfragen a→b, Status je Konto+App, nur über die rpc-Funktionen */
 const codes = new Map();      /* userId → Freundescode */
 const friends = new Map();    /* a|b → {a, b, status, created_at} */
@@ -85,11 +86,12 @@ http.createServer((req, res) => {
   req.on('data', c => body += c);
   req.on('end', () => {
     const u = new URL(req.url, 'http://x');
+    if (u.pathname === '/__premium') { const x = users.get(u.searchParams.get('email')); if (x) { const d = Number(u.searchParams.get('days') || 30); if (d > 0) premium.set(x.id, Date.now() + d * 864e5); else premium.delete(x.id); } return send(res, 200, { ok: !!x }); }
     if (u.pathname === '/__role') { const x = users.get(u.searchParams.get('email')); if (x) roles.set(x.id, u.searchParams.get('role')); return send(res, 200, { ok: !!x }); }
     /* Test-Haken: Status eines Kontos von außen setzen (z. B. „Max hört in Dulidan Music“) */
     if (u.pathname === '/__status') { const x = users.get(u.searchParams.get('email')); if (x) status.set(x.id + '|' + u.searchParams.get('app'), { app: u.searchParams.get('app'), state: JSON.parse(u.searchParams.get('state') || '{}'), at: new Date(Date.now() - Number(u.searchParams.get('ago') || 0) * 1000).toISOString() }); return send(res, 200, { ok: !!x }); }
     if (u.pathname === '/__graffiti') return send(res, 200, graffiti);
-    if (u.pathname === '/__dump') return send(res, 200, { users: [...users.values()].map(x => ({ email: x.email, pw: x.pw })), vault: [...vault.values()], profiles: [...profiles.values()] });
+    if (u.pathname === '/__dump') return send(res, 200, { users: [...users.values()].map(x => ({ id: x.id, email: x.email, pw: x.pw })), vault: [...vault.values()], profiles: [...profiles.values()] });
     if (!req.headers.apikey) return send(res, 401, { message: 'No API key found in request' });
     let j = null; try { j = body ? JSON.parse(body) : null; } catch {}
     const bearer = String(req.headers.authorization || '').replace(/^Bearer /, '');
@@ -143,6 +145,8 @@ http.createServer((req, res) => {
       return send(res, 201);
     }
     if (u.pathname === '/rest/v1/friends' || u.pathname === '/rest/v1/status') return send(res, 403, { code: '42501', message: 'new row violates row-level security policy' });
+    if (u.pathname === '/rest/v1/premium' && req.method === 'GET') return send(res, 200, premium.has(uid) ? [{ until: new Date(premium.get(uid)).toISOString(), status: 'active' }] : []);
+    if (u.pathname === '/rest/v1/premium') return send(res, 403, { code: '42501', message: 'new row violates row-level security policy' });
     if (u.pathname === '/rest/v1/roles' && req.method === 'GET') return send(res, 200, roles.has(uid) ? [{ role: roles.get(uid) }] : []);
     if (u.pathname === '/rest/v1/roles') return send(res, 403, { code: '42501', message: 'new row violates row-level security policy' });
     if (u.pathname === '/rest/v1/vault' && req.method === 'GET') {

@@ -154,6 +154,7 @@ Rechnen geht direkt in der Leiste. Bei `200*15%` steht als erster Vorschlag `= 3
 
 ## Was drin ist
 
+- **Dulidan Premium (6 € im Monat, PC):** Der Browser geht komplett ohne Konto. Premium schaltet Disko-Modus, Lyric Motion und das Welt-Labor in Maps frei. Holen über Konto → „Premium holen“, bezahlt wird sicher bei Stripe, monatlich kündbar. Einrichten: `supabase/PREMIUM-EINRICHTEN.md`.
 - **Dulidan-Konto (PC und Handy):** Rechts oben in der Leiste (am Handy im Menü „☁ Konto“) meldest du dich an oder registrierst dich. Danach sind Lesezeichen, Verlauf, Einstellungen und Design auf allen Geräten gleich, und du siehst die offenen Tabs deiner anderen Geräte (auch in der Palette: „Tab von …“).
   - **Ende-zu-Ende verschlüsselt:** Aus deinem Passwort entsteht auf dem Gerät der Schlüssel. Der Server (Supabase) sieht nur Datensalat, nicht einmal dein echtes Passwort. Deshalb gilt: Passwort vergessen heißt, die synchronisierten Daten sind weg.
   - Das Konto ist für alle Dulidan-Apps gedacht. Die Datenbank (`supabase/schema.sql`) hat dafür schon Platz.

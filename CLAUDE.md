@@ -306,6 +306,28 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
 - **Android:** Menü-Kachel „⌁ Fernbedienung“ → eigene Ebene `https://dulidan.search/remote/index.html` (`shared/remote/`, steht **nicht** in `SearchProxy.FILES`), Brücke `DwR` nur dort (`me/config/key/haptic/toast/close/openAccount`), Zurück schließt. Ohne Konto Hinweis zum Anmelden; ein PC → verbindet sofort, mehrere → Auswahl. Bewegungen gesammelt, höchstens 20 Nachrichten/s.
 - Tests `tests/unit/remote-link.js` (Leitung, fremder Schlüssel, Klartext auf dem Draht, Wiederholung), `tests/e2e/remote.js` (Electron + Handy als Node-Link, eigener Server 8786 mit Video), `tests/e2e/mobileremote.js` (Handy-Seite, echte Touch-Ereignisse über CDP). **Auf echtem Handy und gegen echtes Supabase Realtime ungetestet.**
 
+### 3.23 Dulidan Premium (6 €/Monat, Stripe)
+- **Was:** Der Browser bleibt ohne Konto voll nutzbar. Premium schaltet am PC frei: **Disko-Modus + Lyric Motion** und das **Welt-Labor** in Maps. Rolle `dev` hat Premium immer. Preis 6 € (Wunsch des Nutzers: nach Steuern und Gebühren etwa 5 € übrig).
+- **Server:** Tabelle `public.premium(user_id, until, status, customer, sub)` in `schema.sql`. Jeder liest nur die eigene Zeile, es gibt keine Schreib-Regeln. Geschrieben wird nur von der Edge Function `supabase/functions/stripe-webhook/index.ts` (Deno, ohne Pakete):
+  - prüft die Stripe-Signatur per WebCrypto (5 min Toleranz)
+  - `checkout.session.completed` (Konto über `client_reference_id`) → 32 Tage vorläufig
+  - `invoice.paid` → bis Periodenende + 2 Tage
+  - `customer.subscription.*` → Status; gekündigt läuft es bis zum Periodenende aus
+  - Geheimnis `STRIPE_WEBHOOK_SECRET` nur in Supabase, „Verify JWT“ aus
+  - Anleitung für den Nutzer: `supabase/PREMIUM-EINRICHTEN.md`
+- **Kein Stripe-Secret-Key in der App.** Bezahlt wird über einen Stripe Payment Link, das Abo verwaltet das Stripe-Kundenportal. Beide Links stehen öffentlich in `shared/account/config.json` → `premium.link/portal/price`. Leer heißt: Knopf aus, „Kommt bald“.
+- **PC:** `main/account.js`
+  - `loadPremium()` beim Sync, `isPremium()`, `publicState().premium = {on, until, link, portal, price}`
+  - Op `premium` öffnet den Link mit `client_reference_id=<Konto-ID>&prefilled_email=` bzw. `{portal:true}`
+  - Test-Haken `DW_PREMIUM=1` (nur unverpackt), `DW_PREMIUM_LINK`, `DW_PREMIUM_PORTAL`
+- **Sperren:**
+  - `discoStart` in `main.js` gibt ohne Premium `'premium'` zurück → `ui/js/premium.js` zeigt die Karte `#premBox` (View gehalten), „Premium holen“ öffnet `ACCOUNT_PAGE#premium`.
+  - `shared/maps/lab.js` fragt `/api/account?op=state`. Fehlt das Feld `premium` (Android kennt es noch nicht), bleibt das Labor offen, sonst Sperrkarte `.lab-lock` statt der Ebenen, auch für gemerkte Ebenen.
+  - Konto-Seite: Abschnitt `#premium` (Preis, Holen, Abo verwalten, Status prüfen, Freischalt-Effekt), Hinweis `#premNeed` bei `#premium` ohne Anmeldung. Palette „Dulidan Premium …“.
+- Die Sperre läuft auf dem Gerät (wie jede Desktop-App ohne Server-Funktion) und ist mit Aufwand umgehbar. Die Zahlung selbst ist sicher.
+- **Android:** noch nicht. Account.kt liest kein Premium, darum ist das Welt-Labor dort offen. Vorher fragen.
+- Test `tests/e2e/premium.js` (Nachbau `supabase-mock.js` mit `/rest/v1/premium` + `/__premium?email=&days=`, braucht 8765, 8795, 8796, 8799). **Gegen echtes Stripe ungetestet.**
+
 ### 3.9 Dulidan Maps `shared/maps/` (Desktop)
 - **Aufruf:** `maps …` in der Adressleiste. Der Shortcut zeigt jetzt auf Dulidan Maps statt Google Maps, ebenso die Startseiten-Karte „Dulidan Maps“, Palette und Menü. Die Adressleiste zeigt „Maps · ort“.
 - **Karte:** MapLibre GL **5.24** (bewusst die 5er-Reihe, Version 6 ist neu). Main liefert sie unter `/vendor/maplibre/` aus.
@@ -532,6 +554,7 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
   - `russia.js`: Design Россия (Farben, Kuppeln, Schnee, Texte, Logo, Wechsel Japan → Russland → Dulidan)
   - `together.js` / `mobiletogether.js`: Zusammen surfen (siehe 3.11), brauchen `node tests/fixtures/realtime-mock.js` (8793), `together.js` zusätzlich `supabase-mock.js` und `disco/server.js`
   - `friends.js`: Freunde (Code, Anfrage, Annehmen, Online in Music, Raum beitreten, Sichtbarkeit, offline, Entfernen) und Wrapped (alle Folien, Karte, Zurück, Esc), braucht `supabase-mock.js` + `realtime-mock.js`
+  - `premium.js`: Dulidan Premium (Disko-Karte, Konto-Abschnitt, Payment Link mit Konto-ID, aktiv/abgelaufen, Welt-Labor gesperrt/offen), braucht `supabase-mock.js`, Testseiten, Tile- und Such-Nachbau
   - `account.js`: Dulidan-Konto (registrieren, Server sieht nur Datensalat, zweites Gerät liest/schreibt, Löschen beidseitig, Design kommt an, Abmelden, falsches Passwort), braucht `node tests/fixtures/supabase-mock.js`
   - `mobileaccount.js`: Konto-Seite im Handy-Format
   - `mobiletime.js`: Zeitreise-Seite im Handy-Format (`/api/time` nachgebaut: Jetzt, Wischen zum eigenen Stand mit Preis/Diff/Lesestelle, Regler zum Archiv, Öffnen, Zurück)
