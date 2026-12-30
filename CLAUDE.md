@@ -460,6 +460,7 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
 - **Werbeblocker:** `main/adblock.js`, Ghostery mit Werbe- und Tracker-Listen samt Cache. Gezählt werden blockierte und umgeleitete Anfragen. Der Cache gilt höchstens 24 h, danach werden frische Listen im Hintergrund geladen und die Engine getauscht (alte Listen ließen YouTube-Videos nach Klick erst nach Neuladen starten).
 - **YouTube-Sicherheitsnetz** (`tab-preload.js`): steht das Hauptvideo 7 s nach `yt-navigate-finish` noch bei 0, lädt die Seite einmal neu (pro Video einmal, `sessionStorage dw_ytkick`).
 - **Verlauf:** `onTabState` trägt jede von Main gemeldete Adresse über `t.histUrl` ein (früher über `prevUrl`, dadurch landeten eingetippte Adressen nie im Verlauf).
+- **Download-Effekte:** beim Start fliegt ein Komet (`comet()` in `fx.js`, Kopf `.comet` + Funkenspur, bleibt in der Leiste, weil die Tab-View darüber liegt) von der Adressleiste in `#btnDl`, beim Fertigwerden Explosion + `.done-flash`. Test in `fun.js`.
 - **Sonstiges:** Rechtsklick-Menü (`main/contextmenu.js`), Downloads, Suchen auf der Seite, Zoom, Tabs wiederherstellen, Taschenrechner (`Strg+Umschalt+R`, auch direkt in der Adressleiste).
 - Daten liegen in `%APPDATA%\dulidan-web` (`vault.json`, `wallet.json`, localStorage der Oberfläche).
 

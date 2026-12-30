@@ -4,6 +4,7 @@ import { $, $$, h, icon, api, anim, hostOf } from './util.js';
 import { settings, setSetting, ENGINES, ACCENTS, deriveAccent } from './settings.js';
 import { hold, release } from './view.js';
 import { sfx } from './sound.js';
+import { burst, comet } from './fx.js';
 import { PACKS, previewPack, packNow } from './keysound.js';
 import { fact } from './facts.js';
 import { PET_KINDS, PET_BREAKS } from './petui.js';
@@ -128,7 +129,7 @@ function buildSettings() {
 }
 
 /* ===== Downloads ===== */
-const dls = new Map();
+const dls = new Map(), dlState = new Map();
 const fmt = b => (b > 1e9 ? (b / 1e9).toFixed(2) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : b > 1e3 ? Math.round(b / 1e3) + ' KB' : b + ' B');
 export function onDownload(d) {
   const isNew = !dls.has(d.id);
@@ -139,8 +140,22 @@ export function onDownload(d) {
   const tot = active.reduce((a, x) => a + (x.total || 0), 0), rec = active.reduce((a, x) => a + x.received, 0);
   ring.classList.toggle('on', active.length > 0);
   ring.style.setProperty('--p', tot ? rec / tot : 0.25);
-  if (isNew) { ctx.toast('Download gestartet: ' + d.name); const b = $('#btnDl'); b.classList.remove('bounce'); void b.offsetWidth; b.classList.add('bounce'); }
-  if (d.state === 'completed') ctx.toast('Fertig: ' + d.name);
+  const b = $('#btnDl'), prev = dlState.get(d.id);
+  dlState.set(d.id, d.state);
+  if (isNew) {
+    ctx.toast('Download gestartet: ' + d.name);
+    /* Komet von der Adressleiste (dort war man zuletzt) in den Download-Knopf */
+    const o = $('#omni').getBoundingClientRect();
+    sfx('open');
+    comet(o.left + o.width * 0.35, o.top + o.height / 2, b, { onHit: () => { b.classList.remove('bounce'); void b.offsetWidth; b.classList.add('bounce'); sfx('tab'); } });
+  }
+  if (d.state === 'completed' && prev !== 'completed') {
+    ctx.toast('Fertig: ' + d.name);
+    const r = b.getBoundingClientRect();
+    burst(r.left + r.width / 2, r.top + r.height / 2, { n: 110, speed: 10, life: 70, size: 2.6 });
+    b.classList.remove('done-flash'); void b.offsetWidth; b.classList.add('done-flash');
+    sfx('fire');
+  }
   if (current === 'downloads') renderDownloads(isNew ? d.id : null);
 }
 function renderDownloads(fresh) {

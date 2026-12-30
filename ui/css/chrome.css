@@ -348,3 +348,8 @@ html[data-anim=aus] .acc-btn.syncing .acc-ring{animation:none}
 .tab.asleep:not(.active) .fav{filter:grayscale(1) brightness(.8)}
 .tab.asleep:not(.active)::after{content:"z";position:absolute;left:22px;top:4px;font:700 9px/1 var(--mono);color:var(--pink);opacity:.9;animation:zzz 2.4s ease-in-out infinite;pointer-events:none}
 @keyframes zzz{0%,100%{transform:translate(0,0);opacity:.3}50%{transform:translate(2px,-3px);opacity:1}}
+/* Download-Komet: heller Kern mit Glühen in Akzentfarbe */
+.comet{position:fixed;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;z-index:1260;pointer-events:none;background:radial-gradient(circle,#fff 0 30%,var(--pink) 55%,transparent 72%);box-shadow:0 0 18px 6px rgba(var(--mag-rgb),.85),0 0 46px 14px rgba(var(--mag-rgb),.4)}
+/* Download fertig: Knopf glüht einmal golden-grün auf */
+#btnDl.done-flash{animation:dlDone 1.1s var(--ease)}
+@keyframes dlDone{0%{box-shadow:0 0 0 0 rgba(120,255,190,.0)}18%{box-shadow:0 0 0 3px rgba(120,255,190,.9),0 0 40px 10px rgba(120,255,190,.55);color:#9effcf;transform:scale(1.18)}100%{box-shadow:0 0 0 14px rgba(120,255,190,0);transform:scale(1)}}

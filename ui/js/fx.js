@@ -198,3 +198,33 @@ export function shockwave(el) {
   el.classList.remove('fire'); void el.offsetWidth; el.classList.add('fire');
   sfx('fire');
 }
+
+/* Komet: leuchtender Kopf fliegt im Bogen von (x,y) zu einem Element und zieht Funken hinter sich her.
+   Bleibt in der Leiste (die Tab-View liegt über dem HTML der Oberfläche, darunter wäre er unsichtbar). */
+export function comet(x, y, toEl, { ms = 720, onHit } = {}) {
+  const r = toEl.getBoundingClientRect(), tx = r.left + r.width / 2, ty = r.top + r.height / 2;
+  if (anim() === 'aus') { onHit && onHit(); return; }
+  const head = document.createElement('div');
+  head.className = 'comet';
+  document.body.appendChild(head);
+  /* Bogen nach oben, aber nie über den Fensterrand */
+  const cx = (x + tx) / 2, cy = Math.max(8, Math.min(y, ty) - 70);
+  const cols = palette(), t0 = performance.now();
+  const step = now => {
+    const k = Math.min(1, (now - t0) / ms), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    const px = (1 - e) * (1 - e) * x + 2 * (1 - e) * e * cx + e * e * tx, py = (1 - e) * (1 - e) * y + 2 * (1 - e) * e * cy + e * e * ty;
+    head.style.transform = `translate(${px}px,${py}px) scale(${1 + Math.sin(k * Math.PI) * 0.8})`;
+    for (let i = 0; i < 3; i++) P.push({ x: px, y: py, vx: (Math.random() - 0.5) * 1.6, vy: (Math.random() - 0.5) * 1.6, drag: 0.92, g: 0.02, life: 0, max: 18 + Math.random() * 22, s: 1 + Math.random() * 2.2, c: Math.random() < 0.35 ? '#ffffff' : cols[(Math.random() * 3) | 0], rot: 0, vr: 0, sq: false });
+    kick();
+    if (k < 1) return requestAnimationFrame(step);
+    head.remove();
+    burst(tx, ty, { n: 70, speed: 8, life: 55, size: 2.4 });
+    const s = document.createElement('div');
+    s.className = 'shock';
+    Object.assign(s.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    document.body.appendChild(s);
+    s.addEventListener('animationend', () => s.remove(), { once: true });
+    onHit && onHit();
+  };
+  requestAnimationFrame(step);
+}

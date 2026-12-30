@@ -73,12 +73,17 @@ const srv = http.createServer((q, r) => {
   ok(!(await page.evaluate(() => document.getElementById('combo').classList.contains('on'))), 'Combo verfällt nach Pause');
 
   /* Download mit Fakt */
-  await go('http://127.0.0.1:8791/dl'); await wait(1500);
+  await go('http://127.0.0.1:8791/dl');
+  ok(await page.waitForSelector('.comet', { state: 'attached', timeout: 4000 }).then(() => true, () => false), 'Download-Komet fliegt');
+  await wait(300); await page.screenshot({ path: 'fun-comet.png' });
+  await wait(1000);
   await page.keyboard.press('Control+j'); await wait(900);
   const dl = await page.evaluate(() => { const e = document.querySelector('#dlList .dl-fact'); return e ? e.textContent : ''; });
   ok(/WUSSTEST DU/.test(dl), 'Fakt im laufenden Download: ' + dl.slice(0, 80));
   await page.screenshot({ path: 'fun-dl.png' });
-  await page.keyboard.press('Escape'); await wait(5000);
+  await page.keyboard.press('Escape');
+  ok(await page.waitForFunction(() => document.getElementById('btnDl').classList.contains('done-flash'), null, { timeout: 8000 }).then(() => true, () => false), 'Download fertig: Knopf glüht auf');
+  await wait(1000);
 
   /* Tastatur-Klavier & Beatmaker */
   await page.keyboard.press('Control+Shift+K'); await wait(900);
