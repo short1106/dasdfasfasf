@@ -342,10 +342,33 @@ object Account {
         } finally { store.fromRemote = false }
         ui.post { onSettings() }
     }
+    /* Rolle (dev/admin/tester) und Premium nur lesen, wie am PC (main/account.js loadRole/loadPremium).
+       Fehlt eine Tabelle (altes Schema), bleibt es still beim alten Wert. */
+    private fun setUserField(k: String, v: Any) {
+        val u = user() ?: return
+        if (u.opt(k)?.toString() == v.toString()) return
+        prefs.edit().putString("user", u.put(k, v).toString()).apply()
+    }
+    private fun loadRoleAndPremium() {
+        try { val r = JSONArray(authed("GET", "/rest/v1/roles?select=role&limit=1")); setUserField("role", if (r.length() > 0) r.getJSONObject(0).optString("role") else "") } catch (_: Exception) {}
+        try {
+            val r = JSONArray(authed("GET", "/rest/v1/premium?select=until,status&limit=1"))
+            val until = if (r.length() > 0) parseTime(r.getJSONObject(0).optString("until")) else 0L
+            setUserField("premUntil", until)
+        } catch (_: Exception) {}
+    }
+    private fun parseTime(s: String): Long = try { java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli() } catch (_: Exception) {
+        try { java.time.LocalDateTime.parse(s.replace(' ', 'T').substringBefore('+')).toInstant(java.time.ZoneOffset.UTC).toEpochMilli() } catch (_: Exception) { 0L } }
+    fun isPremium(): Boolean { val u = user() ?: return false; return u.optString("role") == "dev" || u.optLong("premUntil") > System.currentTimeMillis() }
+    /* Öffentliche Stripe-Links aus config.json (premium.link/portal/price), leer = „kommt bald“ */
+    private fun premiumConfig(): JSONObject = try {
+        JSONObject(ctx.assets.open("account/config.json").bufferedReader().use { it.readText() }).optJSONObject("premium") ?: JSONObject()
+    } catch (_: Exception) { JSONObject() }
+
     private fun syncBlocking(): JSONObject {
         if (user() == null || config() == null) return state()
         busy = true; ui.post { onState() }
-        try { pull(); push(); prefs.edit().putLong("lastSync", System.currentTimeMillis()).apply(); lastErr = "" }
+        try { loadRoleAndPremium(); pull(); push(); prefs.edit().putLong("lastSync", System.currentTimeMillis()).apply(); lastErr = "" }
         catch (e: Exception) { if (user() != null) lastErr = friendly(e) }
         finally { busy = false; ui.post { onState() } }
         return state()
@@ -370,7 +393,9 @@ object Account {
         val bms = JSONArray(); val marks = store.bookmarks()
         for (m in marks.take(300)) bms.put(JSONObject().put("url", m.url).put("title", m.title))
         return JSONObject().put("configured", config() != null).put("signedIn", u != null)
-            .put("user", if (u != null) JSONObject().put("email", u.optString("email")).put("name", u.optString("name")) else JSONObject.NULL)
+            .put("user", if (u != null) JSONObject().put("email", u.optString("email")).put("name", u.optString("name")).put("role", u.optString("role")) else JSONObject.NULL)
+            .put("premium", premiumConfig().let { c -> JSONObject().put("on", isPremium()).put("until", u?.optLong("premUntil") ?: 0L)
+                .put("link", c.optString("link")).put("portal", c.optString("portal")).put("price", c.optString("price")) })
             .put("device", JSONObject().put("id", deviceId).put("name", deviceName).put("platform", "android"))
             .put("lastSync", prefs.getLong("lastSync", 0)).put("syncing", busy).put("error", lastErr)
             .put("counts", JSONObject().put("bm", marks.size).put("hist", store.visits().size))
@@ -409,6 +434,20 @@ object Account {
             val n = b.optString("name").trim().take(40)
             if (n.isNotEmpty()) { deviceName = n; prefs.edit().putLong("nameT", System.currentTimeMillis()).apply(); later(300) }
             state()
+        }
+        /* Premium kaufen: Payment Link mit Konto-ID (Webhook ordnet die Zahlung darüber zu) bzw. Kundenportal im Tab */
+        "premium" -> {
+            val u = user(); val c = premiumConfig()
+            val link = c.optString("link"); val portal = c.optString("portal")
+            val url = when {
+                u == null -> ""
+                b.optBoolean("portal") -> portal
+                link.isNotEmpty() -> link + (if ('?' in link) "&" else "?") + "client_reference_id=" + java.net.URLEncoder.encode(u.optString("id"), "UTF-8") + "&prefilled_email=" + java.net.URLEncoder.encode(u.optString("email"), "UTF-8")
+                else -> ""
+            }
+            if (u == null) JSONObject().put("error", "Erst anmelden")
+            else if (!url.startsWith("https://")) JSONObject().put("error", "Premium ist noch nicht eingerichtet")
+            else { ui.post { onOpen(url) }; JSONObject().put("ok", true) }
         }
         "open" -> { val u = b.optString("url"); if (Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(u)) ui.post { onOpen(u) }; JSONObject().put("ok", true) }
         else -> JSONObject().put("error", "unbekannt")
