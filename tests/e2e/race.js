@@ -57,7 +57,8 @@ const srv = http.createServer((q, r) => {
   await page.click('#raceResClose'); await wait(300);
   await page.click('#raceBar .btn:has-text("Ergebnis")'); await wait(900);
   const res = (await page.textContent('#raceRes')).replace(/\s+/g, ' ');
-  ok(/Du gewinnt|gewinnt/.test(res) && /Max/.test(res) && (await page.locator('.rr-path').count()) === 2 && (await page.locator('.rr-chain a.goal').count()) === 2, 'Ergebnis mit 2 Pfaden: ' + res.slice(0, 120));
+  const nP = await page.locator('.rr-path').count(), nG = await page.locator('.rr-chain a.goal').count();
+  ok(/gewinns?t/.test(res) && /Max/.test(res) && nP === 2 && nG === 2, `Ergebnis mit 2 Pfaden (${nP} Pfade, ${nG} Ziele): ` + res.slice(0, 120));
   await page.screenshot({ path: 'race-result.png' });
   await page.click('#raceResClose'); await wait(300);
   await page.click('#raceQuit'); await wait(600);

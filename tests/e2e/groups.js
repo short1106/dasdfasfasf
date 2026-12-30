@@ -67,6 +67,8 @@ async function pal(page, text) {
   R.aufArbeit = await strip(page);
   /* Orbit: Sternbilder */
   await page.keyboard.press('Control+E'); await wait(3200);
+  /* Stil wird gemerkt: bis Sternbilder weiterschalten (Taste S) */
+  for (let i = 0; i < 6 && !/STERNBILDER/.test(await page.textContent('#ovStyle')); i++) { await page.keyboard.press('s'); await wait(1200); }
   R.orbit = await page.evaluate(() => document.getElementById('ovStyle').textContent + ' · Labels: ' + [...document.querySelectorAll('.ov-grp')].map(b => b.textContent).join(' | '));
   await page.screenshot({ path: path.join(OUT, 'g4-sternbilder.png') });
   for (const [k, v] of Object.entries(R)) console.log(k.padEnd(16), v);

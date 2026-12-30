@@ -61,7 +61,8 @@ async function pick(wc) {
 async function check(w) {
   const win = new BW({ show: false, width: 1280, height: 900, webPreferences: { session: getSession(), offscreen: true, sandbox: true, contextIsolation: true } });
   try {
-    await win.loadURL(w.url);
+    /* Immer frisch vom Server: aus dem Cache käme der alte Preis und die Änderung bliebe unbemerkt */
+    await win.loadURL(w.url, { extraHeaders: 'Cache-Control: no-cache\nPragma: no-cache\n' });
     await new Promise(r => setTimeout(r, 2500));   /* Seiten mit nachgeladenen Inhalten */
     const r = await win.webContents.executeJavaScript(`(() => { const el = document.querySelector(${JSON.stringify(w.sel)}); if (!el) return null;
       el.scrollIntoView({ block: 'center' }); const b = el.getBoundingClientRect(); return { text: el.innerText, rect: { x: b.left, y: b.top, width: b.width, height: b.height } }; })()`);

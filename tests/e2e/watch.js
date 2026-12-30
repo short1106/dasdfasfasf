@@ -6,7 +6,10 @@ const APP = path.resolve(__dirname, '..', '..'), OUT = path.join(__dirname, '..'
 const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const orig = fs.readFileSync(PAGE, 'utf8');
+  const orig = fs.readFileSync(PAGE, 'utf8').replace('89,99 €', '129,99 €');
+  /* Alte Wächter vorher weg (während die App läuft, hält Main sie im Speicher) */
+  const UD = path.join(require('os').homedir(), '.config', 'dulidan-web');
+  try { fs.rmSync(path.join(UD, 'watch.json'), { force: true }); fs.rmSync(path.join(UD, 'watch'), { recursive: true, force: true }); } catch {}
   const app = await _electron.launch({ executablePath: APP + '/node_modules/electron/dist/electron', args: [APP, '--no-sandbox', '--enable-unsafe-swiftshader'], env: { ...process.env, DW_WATCH_EVERY: '3600000' } });
   const page = await app.firstWindow();
   const errs = []; page.on('pageerror', e => errs.push('UI ' + e.message));

@@ -245,7 +245,7 @@ function ensureView(t) {
     webPreferences: {
       preload: path.join(ROOT, 'tab-preload.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true,
-      backgroundThrottling: false, session: t.incognito ? incognitoSession() : webSes,
+      backgroundThrottling: true, session: t.incognito ? incognitoSession() : webSes,
       nodeIntegrationInSubFrames: true /* nur damit das (sandboxed) Preload auch in Bezahl-iframes läuft */
     }
   });
@@ -888,7 +888,11 @@ function ipc() {
   const snapshot = async (w, width, q = 84) => {
     /* Zeitgrenze: eine View ohne gezeichnete Seite (z. B. nach einem Download-Link in einem neuen Tab) antwortet nie,
        und dahinter würde sich jeder weitere Seitenwechsel der Oberfläche stauen */
-    let img = await Promise.race([w.capturePage(undefined, { stayHidden: true }), new Promise(r => setTimeout(r, 1500, null))]);
+    /* Hintergrund-Tabs sind gedrosselt (spart CPU); fürs Foto kurz frei, sonst kommt ein altes oder leeres Bild */
+    try { w.setBackgroundThrottling(false); } catch {}
+    let img;
+    try { img = await Promise.race([w.capturePage(undefined, { stayHidden: true }), new Promise(r => setTimeout(r, 1500, null))]); }
+    finally { try { if (!w.isDestroyed()) w.setBackgroundThrottling(true); } catch {} }
     if (!img || img.isEmpty()) return null;
     if (width && img.getSize().width > width) img = img.resize({ width, quality: 'good' });
     return 'data:image/jpeg;base64,' + img.toJPEG(q).toString('base64');

@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
   const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'] });
   const p = await b.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const errs = []; p.on('pageerror', e => errs.push('PAGEERROR ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await p.addInitScript(() => { window.Dulidan = { go: u => (window.__went = u), haptic: k => (window.__h = (window.__h || 0) + 1), ready: () => (window.__ready = 1) }; });
+  await p.addInitScript(() => { window.Dulidan = { go: u => (window.__went = u), haptic: k => (window.__h = (window.__h || 0) + 1), ready: () => (window.__ready = 1), calc: () => {}, calcValue: () => '' }; });
   await p.goto('file://' + require('path').resolve(__dirname, '..', '..', 'android/app/src/main/assets/home/index.html'));
   await p.evaluate(() => window.dwInsets(32, 90));
   await p.waitForTimeout(3000);
