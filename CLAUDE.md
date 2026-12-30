@@ -444,6 +444,8 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
   - Test `tests/e2e/timetravel.js` (schreibt `fixtures/site/zeit.html` selbst, Wayback-Nachbau auf Port 8794). **Gegen das echte Internet Archive ungetestet.**
 - **Seiten-Wächter `main/watcher.js`:** Rechtsklick „Bereich beobachten …“, Menü, Palette. Markier-Skript in isolierter Welt 1339 (Hover, Rad = Eltern/Kind, Klick, Esc), Selektor aus `#id` bzw. `nth-of-type`-Kette. Gespeichert in `userData/watch.json`, Bilder `userData/watch/<id>-a|b.png`. Prüfung alle 15 min (Test: `DW_WATCH_EVERY`) in unsichtbarem Offscreen-Fenster mit `persist:web` (Anmeldungen gelten), 2,5 s warten, `innerText` vergleichen; bei Änderung Foto „nachher“, Benachrichtigung, UI `watch-changed`. Panel `#watch` mit Vorher/Nachher, „Gesehen“ macht Nachher zum neuen Vorher. Test `tests/e2e/watch.js` (`fixtures/site/preis.html`).
 - **Autostart:** Einstellung „Mit Windows starten“ → `app.setLoginItemSettings`. Geht nur in der installierten App. Der Schalter liest beim Start den echten Zustand.
+- **Tab-Schlaf** (Einstellung `tabSleep`, Standard 30 min, Einstellungen → „Tab-Schlaf“): `sleepTick()` in `app.js` jede Minute, `t.seen` = zuletzt angesehen. Main `sleepTab()` (IPC `tab:sleep`) entfernt die View nur, wenn der Tab nicht aktiv, nicht Disko, nicht Inkognito, nicht hörbar, nicht ladend und `http(s)` ist und kein Formularfeld angefangenen Text hat. Danach `t.pending`/`t.asleep` (Tab gedimmt mit „z“), Anklicken lädt neu (Verlauf Zurück/Vor geht dabei verloren). Test-Haken `window.__dwSleep(ms)`, Test `tests/e2e/tabsleep.js`.
+- **Hintergrund-Drossel:** Tab-Views laufen mit `backgroundThrottling: true` (früher aus = alle Tabs voll im Hintergrund). `snapshot()` löst die Drossel fürs Foto kurz (`setBackgroundThrottling(false)`), sonst wären Orbit-Vorschauen alt/leer.
 - **Tabs robust:**
   - **Übergänge:** `view.transition()` räumt in `finally` immer auf, damit ein Tab nie „im Übergang“ hängen bleibt (sonst bliebe er leer). Notbremse: 8 s.
   - **Wiederherstellen ist lazy:** Nur der aktive Tab lädt, die anderen tragen `t.pending` und laden beim Anklicken. Den Titel holen sie aus dem Verlauf.
@@ -554,6 +556,7 @@ Eine `WebContentsView` liegt immer über dem HTML der Oberfläche. Für Panels, 
   - `russia.js`: Design Россия (Farben, Kuppeln, Schnee, Texte, Logo, Wechsel Japan → Russland → Dulidan)
   - `together.js` / `mobiletogether.js`: Zusammen surfen (siehe 3.11), brauchen `node tests/fixtures/realtime-mock.js` (8793), `together.js` zusätzlich `supabase-mock.js` und `disco/server.js`
   - `friends.js`: Freunde (Code, Anfrage, Annehmen, Online in Music, Raum beitreten, Sichtbarkeit, offline, Entfernen) und Wrapped (alle Folien, Karte, Zurück, Esc), braucht `supabase-mock.js` + `realtime-mock.js`
+  - `tabsleep.js`: Tab-Schlaf (alter Tab schläft, aktiver und Tab mit Eingabe bleiben wach, Wecken lädt neu)
   - `premium.js`: Dulidan Premium (Disko-Karte, Konto-Abschnitt, Payment Link mit Konto-ID, aktiv/abgelaufen, Welt-Labor gesperrt/offen), braucht `supabase-mock.js`, Testseiten, Tile- und Such-Nachbau
   - `account.js`: Dulidan-Konto (registrieren, Server sieht nur Datensalat, zweites Gerät liest/schreibt, Löschen beidseitig, Design kommt an, Abmelden, falsches Passwort), braucht `node tests/fixtures/supabase-mock.js`
   - `mobileaccount.js`: Konto-Seite im Handy-Format

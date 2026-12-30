@@ -343,3 +343,8 @@ body.inco .inco-hero{display:block;animation:incoIn .9s var(--elastic) both}
 @keyframes accRole{to{--accA:360deg}}
 @keyframes accSpin{to{transform:rotate(360deg)}}
 html[data-anim=aus] .acc-btn.syncing .acc-ring{animation:none}
+/* Tab-Schlaf: gedimmt, Favicon entsättigt, kleines „z“ */
+.tab.asleep:not(.active){opacity:.55}
+.tab.asleep:not(.active) .fav{filter:grayscale(1) brightness(.8)}
+.tab.asleep:not(.active)::after{content:"z";position:absolute;left:22px;top:4px;font:700 9px/1 var(--mono);color:var(--pink);opacity:.9;animation:zzz 2.4s ease-in-out infinite;pointer-events:none}
+@keyframes zzz{0%,100%{transform:translate(0,0);opacity:.3}50%{transform:translate(2px,-3px);opacity:1}}

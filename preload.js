@@ -6,7 +6,7 @@ const call = ch => (...a) => ipcRenderer.invoke(ch, ...a);
 
 contextBridge.exposeInMainWorld('dulidan', {
   tab: {
-    create: call('tab:create'), close: call('tab:close'),
+    create: call('tab:create'), close: call('tab:close'), sleep: call('tab:sleep'),
     navigate: call('tab:navigate'), back: call('tab:back'), forward: call('tab:forward'),
     reload: call('tab:reload'), stop: call('tab:stop'),
     find: call('tab:find'), stopFind: call('tab:stopFind'), zoom: call('tab:zoom')

@@ -112,6 +112,8 @@ function buildSettings() {
     section('tab', 'Beim Start',
       h('div', { class: 'row' }, h('span', { class: 'set-d', style: 'margin:0' }, 'Offene Tabs wiederherstellen'), toggleEl('restore')),
       h('div', { class: 'row' }, h('span', { class: 'set-d', style: 'margin:0' }, 'Mit Windows starten (Autostart)'), toggleEl('autostart', () => ctx.autostart(settings.autostart)))),
+    section('bolt', 'Tab-Schlaf (spart Speicher)', h('div', { class: 'set-d' }, 'Tabs, die du so lange nicht angesehen hast, schlafen ein und laden beim Anklicken neu. Musik, Inkognito und angefangene Eingaben bleiben wach.'),
+      Object.assign(seg('tabSleep', [['0', 'AUS'], ['15', '15 MIN'], ['30', '30 MIN'], ['60', '1 STD'], ['120', '2 STD']]), { id: 'segSleep' })),
     section('key', 'Passwörter & Zahlungen', h('div', { class: 'row', style: 'flex-wrap:wrap;justify-content:flex-start' },
       h('button', { class: 'btn fx', onclick: () => { closePanel(); setTimeout(() => ctx.passwords(), 120); } }, icon('key'), 'Passwörter'),
       h('button', { class: 'btn fx', onclick: () => { closePanel(); setTimeout(() => ctx.wallet(), 120); } }, icon('card'), 'Adressen & Karten'))),

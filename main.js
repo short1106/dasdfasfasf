@@ -431,6 +431,22 @@ function layout() {
   }
 }
 
+/* Tab-Schlaf: lange nicht benutzte Tabs geben ihren Speicher frei und laden beim Anklicken neu.
+   Nie: aktiver Tab, Disko, Inkognito (Zustand wäre weg), Ton, Laden, angefangene Eingaben. */
+async function sleepTab(id) {
+  const t = tabs.get(id);
+  if (!t || !t.view || id === activeId || discoId === id || t.incognito) return false;
+  const wc = t.view.webContents;
+  if (wc.isDestroyed() || wc.isCurrentlyAudible() || wc.isLoading() || !/^https?:/.test(wc.getURL())) return false;
+  /* Getippter Text in Formularen ginge verloren → dann wach bleiben */
+  const typed = await Promise.race([wc.executeJavaScript(`[...document.querySelectorAll('textarea,input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button])')].some(e => e.value && e.value !== e.defaultValue) || !!document.querySelector('[contenteditable=true]:focus')`, false).catch(() => true), new Promise(r => setTimeout(r, 1500, true))]);
+  if (typed || tabs.get(id) !== t || !t.view || id === activeId) return false;
+  win.contentView.removeChildView(t.view);
+  t.view.webContents.close();
+  t.view = null;
+  return true;
+}
+
 function closeTab(id) {
   if (discoId === id) discoStop();
   const t = tabs.get(id);
@@ -766,6 +782,7 @@ function ipc() {
   h('tools', (op, arg) => { const t = tabs.get(op === 'cap-save' && arg ? Number(arg) : activeId);   /* die Oberfläche weiß den aktiven Tab schon vor showView */ return tools.api(String(op || ''), arg, { wc: t && t.view && !t.view.webContents.isDestroyed() ? t.view.webContents : null, incognito: !!(t && t.incognito) }); });
   h('tab:create', opts => { const id = nextId++; tabs.set(id, { id, view: null, incognito: !!(opts && opts.incognito) }); return id; });
   h('tab:close', id => closeTab(Number(id)));
+  h('tab:sleep', id => sleepTab(Number(id)));
   h('tab:navigate', (id, url) => {
     const t = tab(id);
     if (!t || typeof url !== 'string' || !/^(https?|file|dulidan):/i.test(url)) return false;

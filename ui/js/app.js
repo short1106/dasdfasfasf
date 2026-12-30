@@ -176,8 +176,11 @@ function activate(t, { fresh = false } = {}) {
   comboHit('tab');
   if (!t || !tabs.has(t.id)) return;
   const same = active === t;
+  if (active && active !== t) active.seen = Date.now();
   active = t;
-  /* Wiederhergestellter oder abgestürzter Tab: nach dem Umschalten (neu) laden */
+  t.seen = Date.now();
+  if (t.asleep) { t.asleep = false; t.el && t.el.classList.remove('asleep'); }
+  /* Wiederhergestellter, abgestürzter oder schlafender Tab: nach dem Umschalten (neu) laden */
   const load = t.pending || t.crashed ? t.url : null;
   t.pending = t.crashed = false;
   if (t.group && groups.get(t.group) && groups.get(t.group).collapsed) { groups.get(t.group).collapsed = false; relayout(); }
@@ -194,6 +197,26 @@ function activate(t, { fresh = false } = {}) {
   saveSession();
   if (load) go(t, load);
 }
+
+/* Tab-Schlaf: jede Minute prüfen; Main entscheidet zusätzlich (Ton, Laden, Eingaben) */
+async function sleepTick() {
+  const min = Number(settings.tabSleep) || 0;
+  if (!min) return;
+  const lim = Date.now() - min * 60000;
+  for (const t of [...tabs.values()]) {
+    if (t === active || t.home || !t.hasView || t.pending || t.incognito || t.asleep) continue;
+    if (!t.seen) { t.seen = Date.now(); continue; }
+    if (t.seen > lim) continue;
+    if (await api.tab.sleep(t.id).catch(() => false)) {
+      t.pending = true; t.asleep = true; t.loading = false;
+      t.el && t.el.classList.add('asleep');
+      strip.update(t);
+    }
+  }
+}
+setInterval(sleepTick, 60000);
+/* Test-Haken: alle Tabs um ms älter machen und sofort prüfen */
+window.__dwSleep = ms => { for (const t of tabs.values()) if (t.seen) t.seen -= ms; return sleepTick(); };
 
 async function closeTab(t) {
   comboHit('close');
