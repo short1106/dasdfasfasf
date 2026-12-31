@@ -1,0 +1,115 @@
+/* Dulidan Web · timetravel.css – Zeitreise: Foto der Seite, Videoplayer-Zeitstrahl unten, Änderungen rechts
+   Aufbau: Ebene · Bühne (Bandsalat beim Spulen) · Archiv-Karte · Seitenleiste · Zeitstrahl */
+.tt{position:fixed;inset:0;z-index:9000;animation:ttIn .35s var(--ease,ease) both}
+.tt.out{animation:ttOut .3s ease forwards}
+@keyframes ttIn{from{opacity:0}}
+@keyframes ttOut{to{opacity:0;filter:blur(6px)}}
+.tt-flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 100%,rgba(var(--pink-rgb),.35),transparent 60%);animation:ttFlash .7s ease forwards}
+@keyframes ttFlash{to{opacity:0}}
+
+/* ===== Bühne ===== */
+.tt-stage{position:fixed;overflow:hidden;background:#07060b}
+.tt-img{position:absolute;left:0;top:0;width:100%;height:auto;min-height:100%;object-fit:cover;object-position:top;transition:filter .35s}
+.tt[data-kind=own] .tt-img{filter:sepia(.18) saturate(1.1)}
+.tt[data-kind=wb] .tt-img{filter:blur(10px) brightness(.35) saturate(.6)}
+.tt-scan{position:absolute;inset:0;pointer-events:none;opacity:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 1px,transparent 1px 3px);mix-blend-mode:overlay;transition:opacity .2s}
+.tt[data-kind=own] .tt-scan{opacity:.55}
+.tt.scrub .tt-scan{opacity:1;animation:ttRoll .25s linear infinite}
+@keyframes ttRoll{to{background-position:0 6px}}
+/* Vignette mit Datum-Stempel-Gefühl für alte Stände */
+.tt[data-kind=own] .tt-stage::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px rgba(var(--vio-rgb),.55),inset 0 0 0 2px rgba(var(--pink-rgb),.35)}
+.tt-stage.warp .tt-img{animation:ttWarp .38s steps(6) both}
+.tt-stage.warp.back .tt-img{animation-name:ttWarpB}
+@keyframes ttWarp{
+  0%{filter:drop-shadow(-12px 0 rgba(255,0,90,.8)) drop-shadow(12px 0 rgba(0,220,255,.8));transform:translateX(18px) skewX(-4deg);clip-path:inset(0 0 60% 0)}
+  35%{clip-path:inset(30% 0 20% 0);transform:translateX(-10px)}
+  70%{clip-path:inset(0);filter:drop-shadow(-4px 0 rgba(255,0,90,.6)) drop-shadow(4px 0 rgba(0,220,255,.6))}
+  100%{transform:none}}
+@keyframes ttWarpB{
+  0%{filter:drop-shadow(12px 0 rgba(255,0,90,.8)) drop-shadow(-12px 0 rgba(0,220,255,.8));transform:translateX(-18px) skewX(4deg);clip-path:inset(60% 0 0 0)}
+  35%{clip-path:inset(20% 0 30% 0);transform:translateX(10px)}
+  70%{clip-path:inset(0)}
+  100%{transform:none}}
+
+/* ===== Archiv-Karte ===== */
+.tt-card{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:min(440px,80%);padding:26px 28px;border-radius:22px;text-align:center;
+  background:rgba(10,24,34,.72);border:1px solid rgba(122,243,255,.35);box-shadow:0 30px 80px -30px #00b7ff,inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(14px);animation:ttCard .5s var(--spring,ease) both}
+@keyframes ttCard{from{opacity:0;transform:translate(-50%,-40%) scale(.92)}}
+.tt-card-k{font-size:11px;letter-spacing:.18em;color:#7af3ff}
+.tt-card b{display:block;font-size:34px;margin:8px 0 6px;letter-spacing:-.02em}
+.tt-card p{margin:0 0 18px;color:var(--muted,#a49cb6)}
+.tt .btn{display:inline-flex;align-items:center;gap:10px;border:0;border-radius:12px;padding:11px 16px;font:600 14px/1 'Space Grotesk',sans-serif;color:#fff;cursor:pointer;
+  background:linear-gradient(100deg,var(--vio),var(--mag));box-shadow:0 10px 30px -12px var(--mag);transition:transform .3s var(--spring,ease)}
+.tt .btn:hover{transform:translateY(-2px) scale(1.03)}
+.tt-card .btn{background:linear-gradient(100deg,#0f6b8a,#00b7ff);box-shadow:0 10px 30px -12px #00b7ff}
+.tt kbd{font:600 10px/1 'JetBrains Mono',monospace;padding:3px 5px;border-radius:5px;background:rgba(255,255,255,.14)}
+
+/* ===== Seitenleiste ===== */
+.tt-panel{position:fixed;right:18px;width:310px;overflow:auto;padding:18px;border-radius:18px;background:rgba(14,10,22,.82);border:1px solid rgba(255,255,255,.08);
+  backdrop-filter:blur(16px);box-shadow:0 24px 60px -24px rgba(var(--vio-rgb),.8);animation:ttPanel .5s var(--spring,ease) .05s both}
+@keyframes ttPanel{from{opacity:0;transform:translateX(40px)}}
+.tt-panel h3{margin:0;font-size:20px;letter-spacing:-.01em}
+.tt-sub{margin:4px 0 12px;color:var(--muted,#a49cb6);font-size:13px;line-height:1.45}
+.tt-sec{margin-top:14px}
+.tt-sec h4{margin:0 0 6px;font-size:10px;letter-spacing:.16em;color:var(--dim,#8a83a0);font-weight:600}
+.tt-price{margin-top:10px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.tt-price small{display:block;font-size:10px;letter-spacing:.14em;color:var(--dim,#8a83a0)}
+.tt-price b{display:block;font-size:22px;margin:4px 0 2px}
+.tt-price em{font-style:normal;font-weight:700;font-size:13px}
+.tt-price.down{border-color:rgba(61,220,151,.4);background:rgba(61,220,151,.07)}.tt-price.down em{color:#3ddc97}
+.tt-price.up{border-color:rgba(255,77,109,.45);background:rgba(255,77,109,.08);animation:ttAlarm 1.4s ease-in-out 2}.tt-price.up em{color:#ff4d6d}
+@keyframes ttAlarm{50%{box-shadow:0 0 24px -4px #ff4d6d}}
+.tt-arrow{color:var(--pink)}
+.tt-chart{width:100%;height:70px;display:block}
+.tt-chart path{fill:none;stroke:var(--pink);stroke-width:2;filter:drop-shadow(0 0 6px var(--mag))}
+.tt-chart circle{fill:#07060b;stroke:var(--pink);stroke-width:2}
+.tt-chart circle.sel{fill:#fff;stroke:#fff;filter:drop-shadow(0 0 6px var(--pink))}
+.tt-range{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim,#8a83a0)}
+.tt-diff{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.tt-diff li{font-size:12.5px;line-height:1.35;padding:6px 9px;border-radius:8px;animation:ttLi .4s ease both}
+.tt-diff li:nth-child(2){animation-delay:.04s}.tt-diff li:nth-child(3){animation-delay:.08s}.tt-diff li:nth-child(4){animation-delay:.12s}
+@keyframes ttLi{from{opacity:0;transform:translateX(12px)}}
+.tt-diff.gone li{background:rgba(255,77,109,.1);color:#ffb3c1;text-decoration:line-through;text-decoration-color:rgba(255,77,109,.6)}
+.tt-diff.added li{background:rgba(61,220,151,.09);color:#b6ffd9}
+.tt-same{margin:14px 0 0;color:#8dffb1;font-size:13px}
+.tt-read{margin-top:16px;width:100%;justify-content:center;white-space:normal;line-height:1.3;text-align:left}
+.tt-forget{margin-top:18px;border:0;background:none;color:var(--dim,#8a83a0);font:500 12px 'Space Grotesk',sans-serif;cursor:pointer;text-decoration:underline;padding:0}
+.tt-forget:hover{color:#ff8fa8}
+
+/* ===== Zeitstrahl (wie ein Videoplayer) ===== */
+.tt-bar{position:fixed;bottom:0;height:96px;padding:12px 22px 0;background:linear-gradient(to top,rgba(7,6,11,.96),rgba(7,6,11,.75) 70%,transparent);animation:ttBar .5s var(--spring,ease) both}
+@keyframes ttBar{from{transform:translateY(60px);opacity:0}}
+.tt-head{display:flex;align-items:center;gap:12px;font-size:11px;letter-spacing:.08em;color:var(--muted,#a49cb6)}
+.tt-head b{color:var(--pink);letter-spacing:.18em}
+.tt-host{color:#fff}
+.tt-sp{flex:1}
+.tt-x{display:flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#fff;border-radius:9px;padding:6px 10px;font:600 12px 'Space Grotesk',sans-serif;cursor:pointer}
+.tt-x:hover{background:rgba(255,255,255,.1)}
+.tt-track{position:relative;height:44px;margin-top:6px;cursor:pointer;touch-action:none}
+.tt-rail,.tt-fill{position:absolute;left:0;top:26px;height:4px;border-radius:4px}
+.tt-rail{right:0;background:rgba(255,255,255,.12)}
+.tt-fill{background:linear-gradient(90deg,#00b7ff,var(--mag),var(--pink));box-shadow:0 0 14px var(--mag);transition:width .25s var(--spring,ease)}
+.tt.scrub .tt-fill,.tt.scrub .tt-knob{transition:none}
+.tt-track:hover .tt-rail,.tt-track:hover .tt-fill{height:6px;top:25px}
+.tt-dots{position:absolute;inset:0}
+.tt-dot{position:absolute;top:28px;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;transition:transform .25s var(--spring,ease)}
+.tt-dot.wb{background:#7af3ff;opacity:.6;width:5px;height:5px;margin:-2.5px 0 0 -2.5px}
+.tt-dot.own{background:var(--pink);box-shadow:0 0 8px var(--mag)}
+.tt-dot.own.priced{border-radius:2px;transform:rotate(45deg)}
+.tt-dot.now{background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.2);animation:ttNow 1.6s ease-in-out infinite}
+@keyframes ttNow{50%{box-shadow:0 0 0 7px rgba(255,255,255,0)}}
+.tt-dot.on{transform:scale(1.8)}
+.tt-dot.own.priced.on{transform:rotate(45deg) scale(1.8)}
+.tt-year{position:absolute;top:36px;transform:translateX(-50%);font-size:9.5px;color:var(--dim,#8a83a0);white-space:nowrap}
+.tt-knob{position:absolute;top:28px;left:100%;width:0;height:0;transition:left .25s var(--spring,ease)}
+.tt-knob::before{content:'';position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(var(--pink-rgb),.35),0 0 18px var(--pink)}
+.tt-label{position:absolute;bottom:14px;left:0;transform:translateX(-50%);white-space:nowrap;text-align:center;padding:5px 10px;border-radius:9px;
+  background:rgba(14,10,22,.92);border:1px solid rgba(var(--pink-rgb),.35);pointer-events:none}
+.tt-label b{display:block;font-size:13px}
+.tt-label small{display:block;font-size:10.5px;color:var(--muted,#a49cb6)}
+.tt-label.wb{border-color:rgba(122,243,255,.45)}
+.tt-label.now b{color:var(--pink);letter-spacing:.16em}
+.tt-label.left{transform:translateX(-14px);text-align:left}
+.tt-label.right{transform:translateX(calc(-100% + 14px));text-align:right}
+html[data-anim=aus] .tt *,html[data-anim=aus] .tt{animation:none!important;transition:none!important}
+.tt-card .btn kbd{color:#fff;background:rgba(0,0,0,.3);border-color:rgba(255,255,255,.35)}

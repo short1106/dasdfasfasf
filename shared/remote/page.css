@@ -1,0 +1,58 @@
+/* Dulidan Web · remote/page.css – Handy-Fernbedienung (Dulidan-Look, für Daumen gebaut) */
+@font-face{font-family:"Space Grotesk";src:url("../search/fonts/space-grotesk.woff2") format("woff2");font-weight:300 700;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url("../search/fonts/jetbrains-mono.woff2") format("woff2");font-weight:100 800;font-display:swap}
+:root{--bg:#07060b;--vio:#8122b5;--mag:#c020b8;--pink:#ff7ae6;--cy:#7af3ff;--txt:#efeaf7;--mut:#a49cb6;--dim:#8a83a0;--line:rgba(255,255,255,.08);--top:0px;--bot:0px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+input{-webkit-user-select:text;user-select:text}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1.45 "Space Grotesk",system-ui,sans-serif;overflow:hidden}
+.mono{font-family:"JetBrains Mono",monospace}
+.rm{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(var(--top) + 8px) 14px calc(var(--bot) + 12px);
+  background:radial-gradient(120% 55% at 50% -12%,rgba(129,34,181,.45),transparent 60%),radial-gradient(90% 50% at 100% 112%,rgba(122,243,255,.14),transparent 60%),var(--bg)}
+.head{display:flex;align-items:center;gap:10px;height:46px;flex:none}
+.head b{font-size:12px;letter-spacing:.22em;background:linear-gradient(90deg,#fff,var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sp{flex:1}
+.x{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--txt);font-size:17px}
+.status{display:flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.14em;color:var(--mut)}
+.status i{width:8px;height:8px;border-radius:50%;background:#ffc27a;box-shadow:0 0 10px #ffc27a;animation:blink 1s infinite}
+.status.live i{background:#39e36b;box-shadow:0 0 10px #39e36b;animation-duration:1.8s}
+@keyframes blink{50%{opacity:.45}}
+.body{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+.txt{margin:0;color:var(--mut)}.txt.dim{color:var(--dim);font-size:13.5px}
+.btn{height:52px;border-radius:16px;border:1px solid rgba(255,122,230,.4);background:linear-gradient(100deg,var(--vio),var(--mag));color:#fff;font:600 12px/1 "JetBrains Mono";letter-spacing:.12em;text-transform:uppercase;box-shadow:0 10px 30px -10px var(--mag)}
+.btn:active,.k:active,.chip:active{transform:scale(.94)}
+/* Suchen */
+.radar{position:relative;height:220px;display:grid;place-items:center;margin-top:20px}
+.radar i{position:absolute;width:70px;height:70px;border-radius:50%;border:2px solid var(--cy);animation:ping 2.4s cubic-bezier(.2,.7,.3,1) infinite;opacity:0}
+.radar i:nth-child(2){animation-delay:.8s}.radar i:nth-child(3){animation-delay:1.6s}
+@keyframes ping{0%{transform:scale(.6);opacity:.9}100%{transform:scale(3.1);opacity:0}}
+.radar b{width:70px;height:70px;border-radius:20px;display:grid;place-items:center;font:700 30px/1 "Space Grotesk";background:radial-gradient(circle at 35% 30%,var(--pink),var(--vio) 75%);box-shadow:0 0 50px -6px var(--mag)}
+.pcs{display:flex;flex-direction:column;gap:10px}
+.pc{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--txt);font:600 16px/1.2 "Space Grotesk";text-align:left}
+.pc em{margin-left:auto;font:600 10px/1 "JetBrains Mono";letter-spacing:.14em;font-style:normal;color:#39e36b}
+/* Fernbedienung */
+.now{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;background:linear-gradient(120deg,rgba(129,34,181,.32),rgba(192,32,184,.18));border:1px solid rgba(255,122,230,.35);flex:none}
+.now .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now .h{font:500 11px/1 "JetBrains Mono";color:var(--mut);letter-spacing:.06em}
+.bar{height:4px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cy),var(--pink))}
+.row{display:flex;gap:8px}
+.k{flex:1;height:44px;border-radius:13px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font:600 15px/1 "Space Grotesk";transition:transform .15s}
+.k.big{background:linear-gradient(100deg,var(--vio),var(--mag));border-color:rgba(255,122,230,.5)}
+.vol{width:100%;accent-color:var(--pink)}
+.go{display:flex;gap:8px;flex:none}
+.go input{flex:1;min-width:0;height:46px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:#fff;padding:0 14px;font:15px "Space Grotesk";outline:none}
+.go input:focus{border-color:var(--pink)}
+.go .k{flex:none;width:58px}
+.pad{position:relative;flex:1;min-height:150px;border-radius:20px;border:1px solid rgba(122,243,255,.35);touch-action:none;overflow:hidden;
+  background:radial-gradient(circle at 50% 50%,rgba(122,243,255,.08),transparent 70%),repeating-linear-gradient(0deg,rgba(122,243,255,.05) 0 1px,transparent 1px 28px),repeating-linear-gradient(90deg,rgba(122,243,255,.05) 0 1px,transparent 1px 28px)}
+.pad span{position:absolute;left:0;right:0;bottom:10px;text-align:center;font:600 10px/1 "JetBrains Mono";letter-spacing:.16em;color:var(--dim);pointer-events:none}
+.pad .tp{position:absolute;width:46px;height:46px;margin:-23px;border-radius:50%;border:2px solid var(--pink);box-shadow:0 0 20px var(--pink);pointer-events:none;animation:tp .45s ease-out forwards}
+@keyframes tp{from{transform:scale(.4);opacity:1}to{transform:scale(1.6);opacity:0}}
+.tabs{display:flex;gap:8px;overflow-x:auto;flex:none;padding-bottom:2px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.chip{flex:none;display:flex;align-items:center;gap:6px;max-width:190px;height:38px;padding:0 6px 0 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--txt);font:500 13px/1 "Space Grotesk"}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip.on{border-color:var(--pink);box-shadow:0 0 14px -3px var(--pink);background:rgba(255,122,230,.12)}
+.chip.inco{border-style:dashed}
+.chip i{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-style:normal;color:var(--mut)}
+.chip.add{padding:0 14px;color:var(--pink);font-weight:700}
+body.lite .radar i{animation:none;opacity:.4}

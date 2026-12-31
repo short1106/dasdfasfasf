@@ -1,0 +1,49 @@
+/* Dulidan Web · friends.css – Freunde + Online-Status: Titelleisten-Knopf und Panel
+   Aufbau: Knopf (Sternbild-Symbol, grüne Zahl = online, pinke Zahl = Anfragen) · Panel (Code, Liste, Sichtbarkeit). Listen-Grundform aus together.css */
+
+/* ===== Knopf ===== */
+.fr-btn{-webkit-app-region:no-drag;align-self:center;position:relative;height:30px;width:30px;margin-right:6px;border-radius:15px;border:0;cursor:pointer;
+  display:grid;place-items:center;background:rgba(255,255,255,.04);color:var(--muted,#a49cb6);transition:transform .35s var(--spring,ease),color .2s,background .3s}
+.fr-btn:hover{transform:scale(1.1);color:#fff}
+.fr-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+.fr-btn .fr-n{position:absolute;right:-3px;top:-3px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;display:none;place-items:center;
+  font:700 9.5px/1 var(--mono);color:#07060b;background:#39e36b;box-shadow:0 0 0 2px #07060b,0 0 10px #39e36b}
+.fr-btn.on{color:#fff}
+.fr-btn.on .fr-n,.fr-btn.req .fr-n{display:grid;animation:tgPop .5s var(--spring,ease) both}
+.fr-btn.on svg circle:first-child{fill:#39e36b;stroke:#39e36b;filter:drop-shadow(0 0 4px #39e36b)}
+.fr-btn.req .fr-n{background:var(--pink);box-shadow:0 0 0 2px #07060b,0 0 12px var(--pink);animation:frBounce 1.4s var(--spring,ease) infinite}
+@keyframes frBounce{0%,60%,100%{transform:none}30%{transform:translateY(-4px) scale(1.15)}}
+
+/* ===== Panel ===== */
+#friends .panel-body{display:flex;flex-direction:column;gap:12px;overflow-x:hidden}
+.fr-me{display:flex;flex-direction:column;gap:8px}
+.fr-me small{color:var(--dim);font-size:12px}
+.fr-code{cursor:pointer;text-align:center;padding:18px 8px;border-radius:14px;font:700 32px/1 var(--mono);letter-spacing:.2em;color:#fff;position:relative;overflow:hidden;
+  background:linear-gradient(120deg,rgba(var(--vio-rgb),.35),rgba(var(--mag-rgb),.22));border:1px solid rgba(var(--pink-rgb),.45);
+  text-shadow:0 0 18px rgba(var(--pink-rgb),.8);transition:transform .4s var(--spring)}
+.fr-code::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.22) 50%,transparent 65%);transform:translateX(-100%);animation:frShine 4s ease-in-out infinite}
+.fr-code:hover{transform:scale(1.03)}
+@keyframes frShine{0%,55%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.fr-in{font-size:17px}
+.fr-ava{position:relative}
+.fr-dot{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:#5c566c;box-shadow:0 0 0 2.5px #110f18}
+.fr-m.live .fr-dot{background:#39e36b;box-shadow:0 0 0 2.5px #110f18,0 0 10px #39e36b}
+.fr-m.live .fr-dot::after{content:'';position:absolute;inset:-2px;border-radius:50%;border:2px solid #39e36b;animation:frPing 2s ease-out infinite}
+@keyframes frPing{to{transform:scale(2.4);opacity:0}}
+.fr-m:not(.live) .fr-ava{filter:saturate(.35) brightness(.75)}
+.fr-m.live{border-color:rgba(57,227,107,.25)}
+.fr-m small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fr-m.live small{color:#bff5cf}
+.tg-n em.app{color:#07060b;background:#7af3ff}
+.tg-n em.app-web,.tg-n em.app-web-android{background:var(--pink)}
+.tg-n em.app-music{background:#39e36b}
+.tg-n em.app-works{background:#ffc27a}
+.tg-mb{display:flex;gap:6px;flex:none}
+.btn.sm{height:30px;padding:0 10px;font-size:11px}
+.fr-join{background:linear-gradient(90deg,#39e36b,#7af3ff);color:#07060b}
+.fr-x{min-width:30px;justify-content:center}
+.fr-x.sure{color:#fff;background:#b5161f;border-color:#ff4d6d}
+.fr-share{display:flex;gap:4px;padding:4px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.fr-share button{flex:1;height:32px;border-radius:9px;border:0;cursor:pointer;background:transparent;color:var(--muted);font:600 11.5px/1 var(--sans,'Space Grotesk');transition:background .3s,color .2s}
+.fr-share button:hover{color:#fff}
+.fr-share button.on{color:#fff;background:linear-gradient(90deg,rgba(var(--vio-rgb),.8),rgba(var(--mag-rgb),.7));box-shadow:0 0 14px -2px rgba(var(--mag-rgb),.7)}

@@ -1,0 +1,23 @@
+/* Dulidan Web · pet/pet.css – Haustier-Fenster: alles durchsichtig außer Figur, Schatten und Sprechblase */
+@font-face{font-family:"Space Grotesk";src:url("../../assets/fonts/space-grotesk.woff2") format("woff2");font-weight:300 700}
+@font-face{font-family:"JetBrains Mono";src:url("../../assets/fonts/jetbrains-mono.woff2") format("woff2");font-weight:100 800}
+html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden;user-select:none;font:13px/1.35 "Space Grotesk",system-ui,sans-serif;color:#efeaf7}
+.stage{position:absolute;inset:0}
+.pet{position:absolute;left:50%;bottom:4px;width:72px;height:72px;margin-left:-36px;cursor:grab;transform-origin:50% 100%}
+.pet.drag{cursor:grabbing}
+#spr{position:relative;z-index:1;width:72px;height:72px;image-rendering:pixelated;filter:drop-shadow(0 0 6px rgba(var(--g,192,32,184),.55))}
+.shadow{position:absolute;left:14px;right:14px;bottom:-2px;height:7px;border-radius:50%;background:rgba(0,0,0,.45);filter:blur(2px);transition:transform .2s}
+.bubble{position:absolute;left:8px;right:8px;bottom:84px;z-index:2;padding:9px 12px 10px;border-radius:14px;background:rgba(18,13,28,.94);border:1px solid rgba(255,122,230,.45);
+  box-shadow:0 10px 30px -10px rgba(0,0,0,.8),0 0 18px -6px rgba(192,32,184,.8);animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+.bubble::after{content:"";position:absolute;left:calc(50% - 7px + var(--tail,0px));bottom:-7px;width:12px;height:12px;background:inherit;border:inherit;border-top:0;border-left:0;transform:rotate(45deg)}
+.bubble p{margin:0;text-align:center}
+.bubble b{color:#ff7ae6}
+.acts{display:flex;gap:6px;justify-content:center;margin-top:8px}
+.acts:empty{display:none}
+.acts button{height:26px;padding:0 11px;border-radius:9px;border:1px solid rgba(255,122,230,.4);background:linear-gradient(100deg,#8122b5,#c020b8);color:#fff;font:600 10.5px/1 "JetBrains Mono",monospace;letter-spacing:.08em;cursor:pointer}
+.acts button.ghost{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.15)}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.6)}}
+.fx{position:absolute;z-index:3;pointer-events:none;font:700 15px/1 "JetBrains Mono",monospace;color:#ff7ae6;text-shadow:0 0 8px rgba(255,122,230,.8);animation:fly 1.6s ease-out forwards}
+.fx.z{color:#bfb5ff;font-size:13px;animation-duration:2.4s}
+@keyframes fly{from{opacity:0;transform:translate(0,0) scale(.6)}15%{opacity:1}to{opacity:0;transform:translate(var(--dx,10px),-70px) scale(1.2) rotate(var(--r,12deg))}}
+body.still .fx{display:none}
